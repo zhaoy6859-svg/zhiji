@@ -1,10 +1,10 @@
 {
   "name": "zhiji-desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "知几 · 命·运·事三盘会诊 macOS app",
+  "description": "知几 · 把一件眼前的事，推演到能行动",
   "main": "electron/main.js",
-    "scripts": {
+  "scripts": {
     "start": "electron .",
     "dist": "electron-builder --mac dmg",
     "dist:win": "electron-builder --win nsis"

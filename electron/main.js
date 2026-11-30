@@ -13,6 +13,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.zhiji.desktop');
 let store;
 
 const DEFAULT_N8N = 'http://127.0.0.1:5678/webhook/zhiji-consult';
+const N8N_SPEAK_URL = process.env.ZHIJI_N8N_SPEAK || 'http://127.0.0.1:5678/webhook/zhiji-speak';
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'zhiji-config.json');
 const TEXT_EXT = new Set(['.md', '.txt', '.json', '.csv', '.yaml', '.yml', '.ics']);
 let workspaceRoot = null;
@@ -38,6 +39,37 @@ function readWorkspaceFile(name) {
   if (!target.startsWith(root + path.sep)) throw new Error('文件不在选定文件夹内');
   const real = fs.realpathSync(target);
   if (!real.startsWith(root + path.sep)) throw new Error('文件不在选定文件夹内');
+  const stat = fs.statSync(real);
+  if (!stat.isFile()) throw new Error('不是文件');
+  if (stat.size > 512 * 1024) throw new Error('文件超过 512KB，先不要读整份');
+  return { name: path.basename(real), text: fs.readFileSync(real, 'utf8') };
+}
+
+function ensureDefaultWorkspace(conversationId) {
+  const conversation = store.getConversation(conversationId);
+  if (!conversation) throw new Error('找不到这席对话。');
+  if (conversation.workspaceId) {
+    return { conversation, workspaces: store.listWorkspaces(), workspace: store.getWorkspace(conversation.workspaceId) };
+  }
+  const root = path.join(app.getPath('userData'), 'workspaces', conversation.id);
+  fs.mkdirSync(root, { recursive: true });
+  const saved = store.saveWorkspace({ path: root, name: '默认工作区' });
+  const linked = store.setConversationWorkspace(conversation.id, saved.workspace.id);
+  return { conversation: linked.conversation, workspaces: store.listWorkspaces(), workspace: saved.workspace };
+}
+function workspaceFiles(workspaceId) {
+  const workspace = store.getWorkspace(workspaceId);
+  if (!workspace) throw new Error('找不到这个工作区。');
+  return { workspace, files: listWorkspaceFiles(workspace.path) };
+}
+function readWorkspaceFileIn(workspaceId, name) {
+  const workspace = store.getWorkspace(workspaceId);
+  if (!workspace) throw new Error('找不到这个工作区。');
+  const root = fs.realpathSync(workspace.path);
+  const target = path.resolve(root, String(name || ''));
+  if (!target.startsWith(root + path.sep)) throw new Error('文件不在这个工作区里。');
+  const real = fs.realpathSync(target);
+  if (!real.startsWith(root + path.sep)) throw new Error('文件不在这个工作区里。');
   const stat = fs.statSync(real);
   if (!stat.isFile()) throw new Error('不是文件');
   if (stat.size > 512 * 1024) throw new Error('文件超过 512KB，先不要读整份');
@@ -173,6 +205,10 @@ function routeForSpeak() {
     apiKey: decryptKey(raw)
   };
 }
+function sameApiOrigin(first, second) {
+  try { return new URL(first).origin === new URL(second).origin; }
+  catch { return false; }
+}
 function writeModelSettings(input) {
   const raw = readRawConfig();
   const next = { ...raw };
@@ -180,6 +216,7 @@ function writeModelSettings(input) {
   if (typeof input.model === 'string' && input.model.trim()) next.model = input.model.trim();
   if (input.effort === 'careful' || input.effort === 'fast') next.effort = input.effort;
   if (typeof input.apiBase === 'string') next.apiBase = input.apiBase.trim();
+  if (raw.apiKeyEnc && input.apiBase && !sameApiOrigin(next.apiBase,raw.apiBase) && !input.apiKey) throw Error('更换服务时请填写对应的 API 密钥。');
   if (typeof input.apiModel === 'string') next.apiModel = input.apiModel.trim();
   if (typeof input.apiKey === 'string' && input.apiKey) {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('这台电脑锁不住密钥。');
@@ -279,6 +316,65 @@ async function consult(payload) {
   return { content: result.content, sections: null, model: result.model, evidence: result.evidence };
 }
 
+async function speakViaN8n(input, signal) {
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort('stopped');
+  if (signal) {
+    if (signal.aborted) controller.abort('stopped');
+    else signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort('timeout'), 90000);
+  try {
+    const payload = {
+      roleId: input.roleId,
+      question: input.question,
+      task: input.task,
+      mode: input.mode,
+      matter: input.matter,
+      angle: input.angle,
+      timeMode: input.timeMode,
+      castAt: input.castAt,
+      guide: input.guide,
+      history: input.history,
+      evidence: input.evidence,
+      workspace: input.workspace,
+      thread: input.thread,
+      peers: input.peers,
+      preference: input.preference
+    };
+    const response = await fetch(N8N_SPEAK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return { ok: false, code: 'n8n', content: '', message: data.error || 'n8n 会诊网关返回 ' + response.status };
+    }
+    if (!data.content) {
+      return { ok: false, code: 'n8n', content: '', message: data.error || 'n8n 没有返回会诊内容。' };
+    }
+    return {
+      ok: true,
+      content: String(data.content),
+      model: data.model || 'glm-4-plus',
+      evidence: Array.isArray(data.evidence) ? data.evidence : (input.evidence || []),
+      finish: 'stop',
+      channel: 'n8n',
+      usage: null
+    };
+  } catch (error) {
+    if (error.name === 'AbortError' || controller.signal.aborted) {
+      return { ok: false, code: 'stopped', content: '', message: '已停止。' };
+    }
+    return { ok: false, code: 'n8n', content: '', message: 'n8n 会诊网关没有应答。先确认 Docker 里的 n8n 在运行，再重试。' };
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', forwardAbort);
+  }
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1180,
@@ -320,6 +416,16 @@ app.whenReady().then(() => {
   ipcMain.handle('zhiji:select-conversation', (_event, id) => store.selectConversation(id));
   ipcMain.handle('zhiji:set-conversation-profile', (_event, payload) => store.setConversationProfile(payload && payload.conversationId, payload && payload.profileId));
   ipcMain.handle('zhiji:create-conversation', (_event, input) => store.createConversation(input || {}));
+  ipcMain.handle('zhiji:clear-conversation', (_event, id) => store.clearConversation(id));
+  ipcMain.handle('zhiji:library', (_, query) => store.searchLibrary(String(query || '')));
+  ipcMain.handle('zhiji:thread', (_, id) => store.threadNotes(id));
+  ipcMain.handle('zhiji:thread-add', (_, note) => store.addThreadNote(note));
+  ipcMain.handle('zhiji:documents-import', (_, input) => store.importDocuments(input));
+  ipcMain.handle('zhiji:documents', () => store.documents());
+  ipcMain.handle('zhiji:document', (_, id) => store.document(id));
+  ipcMain.handle('zhiji:document-save', (_, input) => store.saveDocument(input));
+  ipcMain.handle('zhiji:wiki', () => store.wikiPages());
+  ipcMain.handle('zhiji:wiki-save', (_, page) => store.saveWiki(page));
   ipcMain.handle('zhiji:list-messages', (_event, id) => store.listMessages(id));
   ipcMain.handle('zhiji:append-message', (_event, input) => store.appendMessage(input || {}));
   ipcMain.handle('zhiji:update-message', (_event, input) => store.updateMessage(input || {}));
@@ -332,23 +438,15 @@ app.whenReady().then(() => {
   ipcMain.handle('zhiji:save-snapshot', (_event, input) => store.saveSnapshot(input || {}));
   ipcMain.handle('zhiji:get-snapshot', (_event, id) => store.getSnapshot(id));
   ipcMain.handle('zhiji:clear-snapshot', (_event, id) => store.clearSnapshot(id));
-  ipcMain.handle('zhiji:speak', (event, input) => {
+  ipcMain.handle('zhiji:speak', (_event, input) => {
     if (speakAbort) speakAbort.abort('user');
     const controller = new AbortController();
     speakAbort = controller;
-    return speak({
-      ...(input || {}),
-      route: routeForSpeak(),
-      signal: controller.signal,
-      onDelta(piece) {
-        if (event.sender.isDestroyed()) return;
-        event.sender.send('zhiji:speak-delta', piece);
-      }
-    }).finally(() => {
+    return speakViaN8n(input || {}, controller.signal).finally(() => {
       if (speakAbort === controller) speakAbort = null;
     });
   });
-  ipcMain.handle('zhiji:model-status', () => modelStatus(routeForSpeak().model));
+  ipcMain.handle('zhiji:model-status', () => ({ ok: true, ready: true, model: 'glm-4-plus', provider: 'n8n', loadedIds: [] }));
   ipcMain.handle('zhiji:start-model', (_event, modelId) => startLocalModel(modelId || routeForSpeak().model));
   ipcMain.handle('zhiji:model-settings', () => modelSettingsPublic());
   ipcMain.handle('zhiji:set-model-settings', (_event, input) => writeModelSettings(input || {}));
@@ -359,7 +457,7 @@ app.whenReady().then(() => {
       provider: 'api',
       apiBase: input && input.apiBase || saved.apiBase,
       apiModel: input && input.apiModel || saved.apiModel,
-      apiKey: input && input.apiKey || saved.apiKey,
+      apiKey: input?.apiKey || ((!input?.apiBase || (saved.apiBase && sameApiOrigin(input.apiBase,saved.apiBase))) ? saved.apiKey : ''),
       effort: 'fast'
     });
   });
@@ -380,6 +478,18 @@ app.whenReady().then(() => {
     return { path: workspaceRoot, files: listWorkspaceFiles(workspaceRoot) };
   });
   ipcMain.handle('zhiji:read-workspace-file', (_event, name) => readWorkspaceFile(name));
+  ipcMain.handle('zhiji:choose-workspace', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+    if (result.canceled || !result.filePaths[0]) return null;
+    const workspacePath = result.filePaths[0];
+    const saved = store.saveWorkspace({ path: workspacePath, name: path.basename(workspacePath) || '工作区' });
+    return { ...saved, files: listWorkspaceFiles(workspacePath) };
+  });
+  ipcMain.handle('zhiji:ensure-default-workspace', (_event, id) => ensureDefaultWorkspace(id));
+  ipcMain.handle('zhiji:workspace-files', (_event, id) => workspaceFiles(id));
+  ipcMain.handle('zhiji:read-workspace-file-in', (_event, input) => readWorkspaceFileIn(input && input.workspaceId, input && input.name));
+  ipcMain.handle('zhiji:set-conversation-workspace', (_event, input) => store.setConversationWorkspace(input && input.conversationId, input && input.workspaceId));
   ipcMain.handle('zhiji:choose-calendar', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const result = await dialog.showOpenDialog(win, {

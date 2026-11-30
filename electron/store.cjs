@@ -11,6 +11,7 @@ const HOME = {
   hall: 'conv-hall'
 };
 const SEALS = ['bamboo', 'inkstone', 'star', 'wind', 'moon', 'orchid'];
+const WELCOME = '我是知几。观事之微，方可问吉凶。把眼前的困惑交给我吧：无论是一段关系的犹豫，还是对前程的焦虑。我会先摊开手里的线索，再为你做一次客观的推演。';
 
 const DEFAULT_AGENTS = [
   { id: 'zhiji', name: '知几', seal: '几', tint: 'cinnabar', preference: 'conclusion-first', blurb: '先看你问的这件事，再把两盘收成能用的话。' },
@@ -60,6 +61,13 @@ function createStore(dbPath) {
       gender TEXT,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS workspaces (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      path TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS agents (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -75,6 +83,7 @@ function createStore(dbPath) {
       pinned INTEGER NOT NULL DEFAULT 0,
       member_ids TEXT NOT NULL,
       profile_id TEXT,
+      workspace_id TEXT,
       snapshot_id TEXT,
       preview TEXT,
       updated_at TEXT NOT NULL,
@@ -105,6 +114,10 @@ function createStore(dbPath) {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS thread_notes (id TEXT PRIMARY KEY, message TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE, body TEXT NOT NULL, speaker TEXT NOT NULL DEFAULT 'user', stamp TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS thread_notes_message ON thread_notes(message);
+    CREATE TABLE IF NOT EXISTS library_docs (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL, parent TEXT, room TEXT, updated TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS wiki_pages (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS reminders (
       id TEXT PRIMARY KEY,
       profile_id TEXT,
@@ -126,7 +139,14 @@ function createStore(dbPath) {
   if (!reminderColumns.includes('advance')) db.exec('ALTER TABLE reminders ADD COLUMN advance INTEGER NOT NULL DEFAULT 0');
   if (!reminderColumns.includes('every_days')) db.exec('ALTER TABLE reminders ADD COLUMN every_days INTEGER NOT NULL DEFAULT 0');
   if (!reminderColumns.includes('ahead_on')) db.exec('ALTER TABLE reminders ADD COLUMN ahead_on TEXT');
+  const conversationColumns = db.prepare('PRAGMA table_info(conversations)').all().map((row) => row.name);
+  if (!conversationColumns.includes('workspace_id')) db.exec('ALTER TABLE conversations ADD COLUMN workspace_id TEXT');
+  const threadColumns = db.prepare('PRAGMA table_info(thread_notes)').all().map((row) => row.name);
+  if (!threadColumns.includes('speaker')) db.exec("ALTER TABLE thread_notes ADD COLUMN speaker TEXT NOT NULL DEFAULT 'user'");
   const messageColumns = db.prepare('PRAGMA table_info(messages)').all().map((row) => row.name);
+  if (!db.prepare('PRAGMA table_info(wiki_pages)').all().some(column => column.name === 'category')) {
+    db.exec("ALTER TABLE wiki_pages ADD COLUMN category TEXT NOT NULL DEFAULT '主题'");
+  }
   if (!messageColumns.includes('reply_to')) db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT');
   if (!messageColumns.includes('reactions_json')) db.exec('ALTER TABLE messages ADD COLUMN reactions_json TEXT');
   if (!messageColumns.includes('delivery_json')) db.exec('ALTER TABLE messages ADD COLUMN delivery_json TEXT');
@@ -152,6 +172,9 @@ function createStore(dbPath) {
   }
   function mapAgent(row) {
     return { id: row.id, name: row.name, seal: row.seal, tint: row.tint, preference: row.preference, blurb: row.blurb };
+  }
+  function mapWorkspace(row) {
+    return { id: row.id, name: row.name, path: row.path, createdAt: row.created_at, updatedAt: row.updated_at };
   }
   function mapProfile(row) {
     return {
@@ -190,6 +213,7 @@ function createStore(dbPath) {
       pinned: Boolean(row.pinned),
       memberIds: JSON.parse(row.member_ids),
       profileId: row.profile_id || null,
+      workspaceId: row.workspace_id || null,
       snapshotId: row.snapshot_id || null,
       preview: row.preview || '',
       updatedAt: row.updated_at,
@@ -264,6 +288,36 @@ function createStore(dbPath) {
   function listProfiles() {
     return db.prepare('SELECT * FROM profiles ORDER BY created_at ASC').all().map(mapProfile);
   }
+  function listWorkspaces() {
+    return db.prepare('SELECT * FROM workspaces ORDER BY updated_at DESC').all().map(mapWorkspace);
+  }
+  function getWorkspace(id) {
+    const row = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(String(id || ''));
+    return row ? mapWorkspace(row) : null;
+  }
+  function saveWorkspace(input) {
+    const workspacePath = String(input && input.path || '').trim();
+    if (!workspacePath || workspacePath.length > 4096) throw new Error('文件夹路径无效。');
+    const name = String(input && input.name || '').trim().slice(0, 80) || '工作区';
+    const stamp = now();
+    const existing = db.prepare('SELECT * FROM workspaces WHERE path = ?').get(workspacePath);
+    if (existing) {
+      db.prepare('UPDATE workspaces SET name = ?, updated_at = ? WHERE id = ?').run(name, stamp, existing.id);
+      return { workspace: mapWorkspace(db.prepare('SELECT * FROM workspaces WHERE id = ?').get(existing.id)), workspaces: listWorkspaces() };
+    }
+    const id = randomUUID();
+    db.prepare('INSERT INTO workspaces (id, name, path, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, name, workspacePath, stamp, stamp);
+    return { workspace: mapWorkspace(db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)), workspaces: listWorkspaces() };
+  }
+  function setConversationWorkspace(conversationId, workspaceId) {
+    requireConversation(conversationId);
+    if (workspaceId) {
+      const workspace = getWorkspace(workspaceId);
+      if (!workspace) throw new Error('找不到这个工作区。');
+    }
+    db.prepare('UPDATE conversations SET workspace_id = ? WHERE id = ?').run(workspaceId || null, conversationId);
+    return { conversation: mapConversation(conversationRow(conversationId)), workspaces: listWorkspaces() };
+  }
   function listConversations() {
     return db.prepare('SELECT * FROM conversations ORDER BY pinned DESC, updated_at DESC').all().map(mapConversation);
   }
@@ -275,11 +329,15 @@ function createStore(dbPath) {
     if (!row) throw new Error('找不到这席对话。');
     return row;
   }
+  function getConversation(id) {
+    const row = conversationRow(id);
+    return row ? mapConversation(row) : null;
+  }
 
-  function insertConversation({ id, kind, title, pinned, memberIds, createdAt }) {
+  function insertConversation({ id, kind, title, pinned, memberIds, workspaceId, createdAt }) {
     db.prepare(`INSERT INTO conversations
-      (id, kind, title, pinned, member_ids, profile_id, snapshot_id, preview, updated_at, created_at)
-      VALUES (?, ?, ?, ?, ?, NULL, NULL, '', ?, ?)`).run(id, kind, title, pinned ? 1 : 0, JSON.stringify(memberIds), createdAt, createdAt);
+      (id, kind, title, pinned, member_ids, profile_id, workspace_id, snapshot_id, preview, updated_at, created_at)
+      VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, '', ?, ?)`).run(id, kind, title, pinned ? 1 : 0, JSON.stringify(memberIds), workspaceId || null, createdAt, createdAt);
   }
   function ensureSeed() {
     const stamp = now();
@@ -289,27 +347,33 @@ function createStore(dbPath) {
         ON CONFLICT(id) DO NOTHING`).run(agent.id, agent.name, agent.seal, agent.tint, agent.preference, agent.blurb);
     }
     const homes = [
-      [HOME.zhiji, 'dm', '知几', 1, ['zhiji']],
-      [HOME.ziwei, 'dm', '紫微', 0, ['ziwei']],
-      [HOME.qimen, 'dm', '奇门', 0, ['qimen']],
-      [HOME.hall, 'group', '知几会馆', 0, ['zhiji', 'ziwei', 'qimen']]
+      [HOME.zhiji, 'dm', '知几', 1, ['zhiji']]
     ];
     for (const [id, kind, title, pinned, members] of homes) {
       if (!conversationRow(id)) insertConversation({ id, kind, title, pinned, memberIds: members, createdAt: stamp });
     }
     if (!getState('active')) setState('active', HOME.zhiji);
   }
+  function addWelcome(conversationId) {
+    const existing = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE conversation_id = ?').get(conversationId);
+    if (existing && existing.n) return;
+    const stamp = now();
+    const id = randomUUID();
+    db.prepare(`INSERT INTO messages (id, conversation_id, speaker, content, evidence_json, snapshot_id, reply_to, delivery_json, created_at)
+      VALUES (?, ?, 'zhiji', ?, NULL, NULL, NULL, NULL, ?)`).run(id, conversationId, WELCOME, stamp);
+    db.prepare('UPDATE conversations SET preview = ?, updated_at = ? WHERE id = ?').run(WELCOME.slice(0, 80), stamp, conversationId);
+  }
 
   function bootstrap() {
     const identity = getIdentity();
     if (!identity) {
-      return { identity: null, agents: [], profiles: [], conversations: [], activeConversationId: null };
+      return { identity: null, agents: [], profiles: [], workspaces: [], conversations: [], activeConversationId: null };
     }
     ensureSeed();
     const conversations = listConversations();
     let activeConversationId = getState('active');
     if (!conversations.some((item) => item.id === activeConversationId)) activeConversationId = HOME.zhiji;
-    return { identity, agents: listAgents(), profiles: listProfiles(), conversations, activeConversationId };
+    return { identity, agents: listAgents(), profiles: listProfiles(), workspaces: listWorkspaces(), conversations, activeConversationId };
   }
 
   function setIdentity(input) {
@@ -320,6 +384,7 @@ function createStore(dbPath) {
       db.prepare('INSERT INTO identity (id, nickname, avatar, created_at) VALUES (1, ?, ?, ?)').run(nickname, avatar, now());
       ensureSeed();
       setState('active', HOME.zhiji);
+      addWelcome(HOME.zhiji);
     });
     return bootstrap();
   }
@@ -417,6 +482,8 @@ function createStore(dbPath) {
 
   function createConversation(input) {
     const kind = input && input.kind === 'group' ? 'group' : 'dm';
+    const workspaceId = input && input.workspaceId ? String(input.workspaceId) : null;
+    if (workspaceId && !getWorkspace(workspaceId)) throw new Error('找不到这个工作区。');
     let memberIds = [input && input.agentId];
     if (kind === 'group') {
       const requested = Array.isArray(input.memberIds) ? input.memberIds : ['zhiji', 'ziwei', 'qimen'];
@@ -425,9 +492,9 @@ function createStore(dbPath) {
     }
     if (kind === 'dm' && !AGENTS.includes(memberIds[0])) throw new Error('请选择知几、紫微或奇门。');
     if (kind === 'dm') {
-      const reusable = db.prepare(`SELECT * FROM conversations WHERE kind = 'dm' AND member_ids = ? AND NOT EXISTS (
-        SELECT 1 FROM messages WHERE conversation_id = conversations.id AND speaker = 'user'
-      ) ORDER BY pinned DESC LIMIT 1`).get(JSON.stringify(memberIds));
+      const reusable = db.prepare(`SELECT * FROM conversations WHERE kind = 'dm' AND member_ids = ? AND workspace_id IS ? AND NOT EXISTS (
+        SELECT 1 FROM messages WHERE conversation_id = conversations.id
+      ) ORDER BY pinned DESC LIMIT 1`).get(JSON.stringify(memberIds), workspaceId);
       if (reusable) {
         setState('active', reusable.id);
         return { conversation: mapConversation(reusable), conversations: listConversations(), reused: true };
@@ -438,7 +505,8 @@ function createStore(dbPath) {
       ? cleanName(String((input && input.title) || '新的群聊').trim().slice(0, 16) || '新的群聊', '给群起个名字。')
       : '新的问事';
     const stamp = now();
-    insertConversation({ id, kind, title, pinned: 0, memberIds, createdAt: stamp });
+    insertConversation({ id, kind, title, pinned: 0, memberIds, workspaceId, createdAt: stamp });
+    if (kind === 'dm' && memberIds[0] === 'zhiji') addWelcome(id);
     setState('active', id);
     return { conversation: mapConversation(conversationRow(id)), conversations: listConversations(), reused: false };
   }
@@ -665,11 +733,86 @@ function createStore(dbPath) {
     selectConversation,
     setConversationProfile,
     createConversation,
+    getConversation,
     listMessages,
+    searchLibrary(query) {
+      return db.prepare(`SELECT m.id, m.conversation_id AS conversationId, c.title, m.speaker,
+        substr(m.content, 1, 200) AS excerpt, m.created_at AS stamp
+        FROM messages m JOIN conversations c ON c.id=m.conversation_id
+        WHERE m.speaker != 'note' AND (instr(lower(m.content),lower(?)) OR instr(lower(c.title),lower(?)))
+        ORDER BY m.created_at DESC, m.rowid DESC LIMIT 100`).all(query, query);
+    },
+    clearConversation(conversationId) {
+      const conversation = requireConversation(conversationId);
+      transaction(() => {
+        db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(conversation.id);
+        db.prepare('DELETE FROM snapshots WHERE conversation_id = ?').run(conversation.id);
+        db.prepare('UPDATE conversations SET preview = ?, snapshot_id = NULL, updated_at = ? WHERE id = ?').run('', now(), conversation.id);
+      });
+      return { conversation: mapConversation(conversationRow(conversation.id)), conversations: listConversations() };
+    },
+    threadNotes(message) {
+      return db.prepare('SELECT id,body,speaker,stamp FROM thread_notes WHERE message=? ORDER BY rowid').all(message);
+    },
+    addThreadNote({message,body,speaker}) {
+      const value = String(body || '').trim();
+      if (!value || value.length > 4000) throw Error('请填写 4000 字以内的讨论内容。');
+      const who = speaker === 'zhiji' ? 'zhiji' : 'user';
+      db.prepare('INSERT INTO thread_notes (id,message,body,speaker,stamp) VALUES(?,?,?,?,?)').run(randomUUID(),message,value,who,now());
+    },
+    importDocuments({parent,entries}) {
+      const save = db.prepare('INSERT INTO library_docs VALUES(?,?,?,?,?,NULL,?)');
+      return transaction(() => {
+        const folders = new Map([['',parent || null]]);
+        for (const entry of entries) {
+          const parts = entry.path.split('/');
+          if (parts.some(name => !name || name === '.' || name === '..' || name.length > 160)) throw Error('文件或目录名称无效。');
+          const title = parts.pop();
+          let path = '';
+          for (const part of parts) {
+            const ancestor = folders.get(path);
+            path += '/' + part;
+            if (folders.has(path)) continue;
+            const id = randomUUID();
+            save.run(id,part,'','folder',ancestor,now());
+            folders.set(path,id);
+          }
+          save.run(randomUUID(),title,entry.body,'file',folders.get(path),now());
+        }
+      });
+    },
+    documents() {
+      return db.prepare('SELECT id,title,kind,parent,room,updated FROM library_docs ORDER BY updated DESC,rowid DESC').all();
+    },
+    document(id) { return db.prepare('SELECT * FROM library_docs WHERE id=?').get(id); },
+    saveDocument(input) {
+      const title = String(input.title || '').trim();
+      if (!title || title.length > 160) throw Error('请填写 160 字以内的名称。');
+      if (!['file','folder','meeting'].includes(input.kind)) throw Error('文档类型无效。');
+      const id = input.id || randomUUID();
+      db.prepare(`INSERT INTO library_docs VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        title=excluded.title, body=excluded.body, updated=excluded.updated`).run(id,title,String(input.body || ''),input.kind,input.parent || null,input.room || null,now());
+      return id;
+    },
+    wikiPages() {
+      return db.prepare('SELECT id,title,body,category FROM wiki_pages ORDER BY updated_at DESC,rowid DESC').all();
+    },
+    saveWiki({ id, title, body, category }) {
+      if (!String(title || '').trim()) throw Error('请填写条目标题。');
+      const pageId = id || randomUUID();
+      db.prepare(`INSERT INTO wiki_pages(id,title,body,updated_at,category) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        title=excluded.title,body=excluded.body,updated_at=excluded.updated_at,category=excluded.category`)
+        .run(pageId, title.trim(), String(body || ''), now(), category || '主题');
+      return pageId;
+    },
     appendMessage,
     updateMessage,
     toggleReaction,
     saveSnapshot,
+    listWorkspaces,
+    getWorkspace,
+    saveWorkspace,
+    setConversationWorkspace,
     getSnapshot,
     clearSnapshot,
     listReminders,

@@ -6,7 +6,10 @@
   root.ZhijiTurn = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const EVENTS = [
-    [/英语六级|六级/, '英语六级'],
+    [/英语六级|六级|cet\s*6|cet6/i, '英语六级'],
+    [/研究生英语/, '研究生英语'],
+    [/python|编程/i, '编程考试'],
+    [/期末考试|期末/, '期末考试'],
     [/英语四级|四级/, '英语四级'],
     [/考研/, '考研'],
     [/雅思/, '雅思'],
@@ -43,7 +46,7 @@
     if (/概率|能过|通过|考得上|希望大/.test(source)) ask = '能否通过';
     else if (/要不要|去不去|该不该/.test(source)) ask = '做不做这个选择';
     const subject = /妈妈|母亲|父亲|爸爸|孩子|儿子|女儿/.test(source) ? '家人' : '用户本人';
-    const domain = /六级|四级|考研|考试|雅思|托福|期末|期中/.test(event + source) ? 'study' : '';
+    const domain = /六级|四级|考研|考试|雅思|托福|期末|期中|cet|python|编程|研究生英语|英语/.test(event + source) ? 'study' : '';
     return { subject, event, timeWindow, ask, domain, sourceText: source };
   }
   function detectAngle(text) {
@@ -69,7 +72,7 @@
   }
   function isExplicitReading(text) {
     if (isReadingOffer(text) || isYearOverview(text)) return false;
-    return /考试|六级|四级|考研|雅思|托福|概率|能过|通过吗|看盘|排盘|运势|紫微|奇门|命盘/.test(String(text || ''));
+    return /考试|六级|四级|考研|雅思|托福|cet|python|编程|研究生英语|英语|概率|能过|通过吗|看盘|排盘|运势|走势|下个月|本月|今年|明年|紫微|奇门|命盘/.test(String(text || ''));
   }
   function isOpenChoice(text) {
     return /要不要|去不去|该不该/.test(String(text || '')) && !isExplicitReading(text);

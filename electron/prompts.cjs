@@ -64,8 +64,27 @@ function taskBlock(task, angle, timeMode) {
   }
   return lines.join('\n');
 }
-function systemPrompt({ roleId, task, angle, matter, timeMode, preference }) {
-  const parts = [GENERAL, ROLES[roleId] || ROLES.zhiji, matterBlock(matter), taskBlock(task, angle, timeMode)];
+function workspaceBlock(workspace) {
+  if (!workspace || !workspace.name) return '';
+  const files = (workspace.files || []).length
+    ? workspace.files.map((file) => typeof file === 'string' ? file : String(file && file.name || '')).filter(Boolean).join('、')
+    : '（这个文件夹里还没有可读文本）';
+  return [
+    '当前工作区：' + workspace.name,
+    '工作区文件：' + files,
+    '规则：工作区是用户选中的本地文件夹。你只能使用用户在本轮明确附上的文件正文；不要声称读过没有附上的文件。需要某份文件时，直接说「请把某文件引进来」，不要猜内容。'
+  ].join('\n');
+}
+function threadBlock(thread) {
+  if (!Array.isArray(thread) || !thread.length) return '';
+  return [
+    '当前讨论串（只回答这条讨论，不另起一张盘）：',
+    ...thread.map((note) => (note.speaker === 'zhiji' ? '知几：' : '用户：') + String(note.content || '').slice(0, 800)),
+    '接续时保留讨论串里已经确认的事实和分歧；不要重复整段原回答。'
+  ].join('\n');
+}
+function systemPrompt({ roleId, task, angle, matter, timeMode, preference, workspace, thread }) {
+  const parts = [GENERAL, ROLES[roleId] || ROLES.zhiji, matterBlock(matter), taskBlock(task, angle, timeMode), workspaceBlock(workspace), threadBlock(thread)];
   if (roleId === 'zhiji' && preference === 'show-evidence' && (task === 'read' || task === 'revise' || task === 'summarize')) {
     parts.push('用户希望看依据：关键判断后面紧跟 [E编号]。');
   }

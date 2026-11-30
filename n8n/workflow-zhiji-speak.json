@@ -1,0 +1,147 @@
+{
+  "name": "知几 · n8n 会诊网关",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "zhiji-speak",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "57a477b8-2678-436b-916f-674672b1a76b",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ],
+      "webhookId": "91297fba-5440-4705-9787-ef36382d46f3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\nconst roleId = String(body.roleId || 'zhiji');\nconst question = String(body.question || '').trim();\nif (!question) return [{ json: { error: 'missing question' } }];\nconst task = String(body.task || (body.mode === 'chat' ? 'chat' : 'read'));\nconst matter = body.matter || {};\nconst angle = String(body.angle || '');\nconst timeMode = body.timeMode || '';\nconst evidenceAll = Array.isArray(body.evidence) ? body.evidence : [];\nconst evidence = evidenceAll.filter((item) => {\n  if (!item || !item.id || !item.fact) return false;\n  if (roleId === 'ziwei') return item.system === 'ziwei';\n  if (roleId === 'qimen') return item.system === 'qimen';\n  return true;\n}).slice(0, 24);\nconst history = Array.isArray(body.history)\n  ? body.history.filter((item) => item && item.speaker === 'user').slice(-6).map((item) => ({\n      speaker: 'user',\n      content: String(item.content || '').slice(0, 500)\n    }))\n  : [];\nconst workspace = body.workspace && typeof body.workspace === 'object' ? body.workspace : null;\nconst thread = Array.isArray(body.thread) ? body.thread.slice(-8) : [];\nconst peers = Array.isArray(body.peers) ? body.peers : [];\nconst role = {\n  zhiji: '你是知几。正面回答用户的问题，说明盘面能说到什么程度；紫微和奇门已经发言时，只补充共识、分歧和最后能说到哪一层。',\n  ziwei: '你是紫微。回答长期结构如何影响这件事。时辰不详时，命宫、身宫、四化、大限都不能断，要明确说这一层看不了。',\n  qimen: '你是奇门。回答这一次问事里哪些条件相助、哪些形成阻力。起局时刻以 castAt 为准，考试/事项窗口另记。'\n}[roleId] || '你是知几。';\nconst matterText = matter && matter.event\n  ? ['当前事项：', '对象：' + (matter.subject || '用户本人'), '事件：' + matter.event, '时间窗口：' + (matter.timeWindow || '未指明'), '要回答：' + (matter.ask || '这件事怎么看'), '领域：' + (matter.domain === 'study' ? '学业 / 考试' : '按原话理解')].join('\\n')\n  : '';\nconst evidenceText = evidence.length\n  ? evidence.map((item) => item.id + '｜' + item.label + '｜' + item.fact + '｜' + (item.stability || 'exact')).join('\\n')\n  : '（本轮没有盘面依据）';\nconst workspaceText = workspace\n  ? ['当前工作区：' + (workspace.name || ''), '文件：' + ((workspace.files || []).map((file) => file.name || file).join('、') || '（空）'), '规则：只能使用用户明确引用的文件正文；不要声称读过没引用的文件。'].join('\\n')\n  : '';\nconst threadText = thread.length\n  ? ['当前讨论串：', ...thread.map((note) => (note.speaker === 'zhiji' ? '知几：' : '用户：') + String(note.content || '').slice(0, 800)), '只接这条讨论，不另起一张盘；不要重复整段原回答。'].join('\\n')\n  : '';\nconst peersText = peers.length\n  ? ['其他角色已经说过：', ...peers.map((peer) => (peer.name || '') + '：' + String(peer.content || '').slice(0, 500))].join('\\n')\n  : '';\nconst system = [\n  role,\n  '最高原则：先回答用户这一问；不要新增 evidence 里没有的星曜、宫位、四化、门、星、神、局数。',\n  '正文优先平话；术语第一次出现时紧跟一句白话解释，不要堆术语。不要用 Markdown 标题。',\n  '有盘时：第一段给判断；第二段挑最影响结论的一到两项依据，引用 [E编号]；第三段说明分歧、减弱项和边界；第四段给一条具体动作或时间。',\n  '没有盘或任务为 chat 时：正常接话，不要声称看过盘，不要编造盘面。',\n  '历史对话只用于理解指代；当前问题优先。不要复用上一轮的句式、结论或建议。如果这次和上一次的考试科目、时间窗口、对象不同，先在心里逐项比较，再重新判断。',\n  '不要使用“科学证明”“准确率”“命中率”“一定”“必然”；不做医疗、法律、投资、生死断言。',\n  task === 'revise' ? '这是修改上一轮，不要整段复述。' : '',\n  task === 'summarize' ? '只写共识、分歧和能说到哪一层。' : '',\n  angle === 'plain' ? '用户要求说直白。' : '',\n  angle === 'evidence' ? '用户要求看依据。' : '',\n  angle === 'fortune' ? '用户要求只按命理，到解读结束即可。' : '',\n  timeMode === 'unknown' ? '出生时辰不详：紫微不能断命宫、身宫、四化和大限；奇门仍按起局时刻。' : '',\n  timeMode === 'fuzzy' ? '模糊时辰：紫微只采用候选时辰的共同点，对不上的要说明。' : '',\n  matterText,\n  workspaceText,\n  threadText,\n  peersText\n].filter(Boolean).join('\\n\\n');\nconst user = [\n  '问题：' + question,\n  '本轮任务：' + task,\n  '',\n  '盘面依据（只能引用这些 [E编号]）：',\n  evidenceText,\n  '',\n  '历史对话：',\n  history.map((item) => (item.speaker === 'user' ? '用户：' : (item.speaker === 'zhiji' ? '知几：' : '角色：')) + String(item.content || '').slice(0, 500)).join('\\n') || '（无）'\n].join('\\n');\nconst messages = [{ role: 'system', content: system }, ...history.map((item) => ({\n  role: item.speaker === 'user' ? 'user' : 'assistant',\n  content: String(item.content || '').slice(0, 800)\n})), { role: 'user', content: user }];\nreturn [{ json: { messages, evidence, model: 'glm-4-plus' } }];"
+      },
+      "id": "f5d40a63-7340-479f-bb17-1b8d62965d38",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'glm-4-plus', messages: $json.messages, temperature: 0.35, max_tokens: 1800 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "32e85abc-de57-4d73-9aa0-67be1c3a74dd",
+      "name": "Zhipu Chat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zhipu-header-auth",
+          "name": "Zhipu Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json || {};\nconst content = data?.choices?.[0]?.message?.content || '';\nif (!content) return [{ json: { error: 'empty completion' } }];\nconst prep = $('Build Prompt').first().json;\nreturn [{ json: { content: String(content).trim(), model: data.model || prep.model || 'glm-4-plus', evidence: prep.evidence || [] } }];"
+      },
+      "id": "72a58d3d-19f5-4f89-8fb0-6b6462b2f33c",
+      "name": "Extract Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ content: $json.content, model: $json.model, evidence: $json.evidence }) }}",
+        "options": {}
+      },
+      "id": "354d1503-d5fd-4474-8c0f-edee52638f96",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Zhipu Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zhipu Chat": {
+      "main": [
+        [
+          {
+            "node": "Extract Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Reply": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5da3557e-ce40-4c68-9886-161d7394e99f",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [],
+  "pinData": {}
+}

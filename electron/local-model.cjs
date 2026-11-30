@@ -99,6 +99,14 @@ function routeOf(route) {
     apiKey: String(route && route.apiKey || '')
   };
 }
+function chatEndpoint(base) {
+  const url = new URL(base);
+  const path = url.pathname.replace(/\/+$/, '');
+  if (!path.endsWith('/chat/completions')) {
+    url.pathname = path + (path.endsWith('/v1') || url.hostname === 'api.deepseek.com' ? '/chat/completions' : '/v1/chat/completions');
+  }
+  return url.toString();
+}
 function allowedApiBase(value) {
   let url;
   try { url = new URL(value); } catch { return false; }
@@ -207,6 +215,7 @@ async function completeStream(url, token, model, system, payload, maxTokens, onD
       body: JSON.stringify({
         model,
         stream: true,
+        ...(new URL(url).hostname === 'api.deepseek.com' && !options?.deepThinking ? {thinking:{type:'disabled'}} : {}),
         temperature: 0.4,
         max_tokens: maxTokens,
         ...(options && options.reasoning ? { reasoning: options.reasoning } : {}),
@@ -240,6 +249,7 @@ function streamOptions(route, options) {
   return {
     signal: options && options.signal,
     includeUsage: true,
+    deepThinking: route?.effort === 'careful',
     reasoning: route && route.provider !== 'api' ? (route.effort === 'careful' ? 'low' : 'off') : undefined
   };
 }
@@ -298,7 +308,7 @@ async function completeApi(system, payload, maxTokens, route, onDelta, options) 
   if (!route.apiKey || !route.apiModel) {
     return { ok: false, code: 'api', message: '自带 API 还缺密钥或模型名。本地失败时不会自动改用云端。' };
   }
-  const endpoint = route.apiBase.replace(/\/$/, '') + '/v1/chat/completions';
+  const endpoint = chatEndpoint(route.apiBase);
   if (onDelta) {
     const streamed = await completeStream(endpoint, route.apiKey, route.apiModel, system, payload, maxTokens, onDelta, streamOptions({ provider: 'api', effort: route.effort }, options));
     if (streamed.code !== 'nostream') return streamed;
@@ -312,6 +322,7 @@ async function completeApi(system, payload, maxTokens, route, onDelta, options) 
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + route.apiKey },
       body: JSON.stringify({
         model: route.apiModel,
+        ...(new URL(endpoint).hostname === 'api.deepseek.com' && route.effort !== 'careful' ? {thinking:{type:'disabled'}} : {}),
         max_tokens: route.effort === 'careful' ? Math.max(maxTokens, 800) : maxTokens,
         messages: [
           { role: 'system', content: system },
@@ -360,6 +371,14 @@ async function speak(input) {
     peers: Array.isArray(input.peers) ? input.peers.slice(0, 3).map((peer) => ({
       name: String(peer.name || ''),
       content: String(peer.content || '').slice(0, 500)
+    })) : null,
+    workspace: input.workspace ? {
+      name: String(input.workspace.name || '').slice(0, 120),
+      files: (Array.isArray(input.workspace.files) ? input.workspace.files : []).slice(0, 30).map((file) => String(file && file.name || file).slice(0, 160))
+    } : null,
+    thread: Array.isArray(input.thread) ? input.thread.slice(-8).map((note) => ({
+      speaker: String(note && note.speaker || 'user'),
+      content: String(note && note.content || '').slice(0, 800)
     })) : null
   };
   const system = systemPrompt({
@@ -368,7 +387,9 @@ async function speak(input) {
     angle,
     matter,
     timeMode: payload.timeMode,
-    preference: input.preference
+    preference: input.preference,
+    workspace: payload.workspace,
+    thread: payload.thread
   });
   const route = routeOf(input && input.route);
   const maxTokens = tokenBudget(task, evidence);
@@ -490,7 +511,7 @@ function previewSend(input, route) {
     provider: chosen.provider,
     where: chosen.provider === 'api' ? '云端' : '本地',
     endpoint: chosen.provider === 'api'
-      ? (chosen.apiBase ? chosen.apiBase.replace(/\/$/, '') + '/v1/chat/completions' : '还没有填写地址')
+      ? (chosen.apiBase ? chatEndpoint(chosen.apiBase) : '还没有填写地址')
       : CHAT_URL,
     model: chosen.provider === 'api' ? (chosen.apiModel || '还没有填写模型名') : chosen.model,
     willSend: {

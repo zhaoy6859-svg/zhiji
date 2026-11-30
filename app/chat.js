@@ -39,6 +39,7 @@ const state = {
   agents: [],
   profiles: [],
   conversations: [],
+  workspaces: [],
   activeId: null,
   messages: [],
   snapshot: null,
@@ -80,9 +81,11 @@ function el(tag, className, text) {
   return node;
 }
 function errorText(error) {
-  const message = String(error && error.message || '没有完成。');
-  const match = message.match(/Error invoking remote method [^:]+:\s*([\s\S]*)$/);
-  return match ? match[1] : message;
+  let message = String(error && error.message || '没有完成。').trim();
+  message = message.replace(/^Error invoking remote method .*?:\s*/i, '');
+  message = message.replace(/^[A-Za-z0-9_:-]+['"]?:\s*Error:\s*/i, '');
+  message = message.replace(/^Error:\s*/i, '');
+  return message || '没有完成。';
 }
 function showFormError(id, error) {
   const node = $(id);
@@ -458,6 +461,64 @@ function convFace(item, size) {
   const agent = agentById(id);
   return avatarNode({ seal: agent.seal, tint: agent.tint });
 }
+function workspaceIcon() {
+  const span = el('span', 'workspace-folder');
+  span.append(svgIcon('<path d="M3.5 7.5h6l1.6 2h9.4v8.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z M3.5 7.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.5 2h8.1a1.7 1.7 0 0 1 1.7 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'));
+  return span;
+}
+function paintWorkspaces() {
+  const host = $('workspace-list');
+  if (!host) return;
+  host.replaceChildren();
+  const current = active();
+  if (!state.workspaces.length) {
+    host.append(el('div', 'workspace-empty', '发消息时会自动建一个默认工作区。'));
+    return;
+  }
+  for (const workspace of state.workspaces) {
+    const count = state.conversations.filter((item) => item.workspaceId === workspace.id).length;
+    const row = el('button', 'workspace-row' + (current && current.workspaceId === workspace.id ? ' is-active' : ''));
+    row.type = 'button';
+    row.title = workspace.path;
+    const copy = el('span', 'workspace-copy');
+    copy.append(el('span', 'workspace-name', workspace.name));
+    copy.append(el('span', 'workspace-path', workspace.name === '默认工作区' ? '本地自动创建' : workspace.path.replace(/^.*\//, '')));
+    row.append(workspaceIcon(), copy, el('span', 'workspace-count', count ? String(count) : ''));
+    row.addEventListener('click', () => focusWorkspace(workspace.id).catch((error) => {
+      state.failure = { code: 'bad', message: errorText(error) };
+      paintThread(true);
+    }));
+    host.append(row);
+  }
+}
+async function focusWorkspace(id) {
+  if (state.busy) return;
+  const conversation = active();
+  if (conversation && conversation.workspaceId !== id) {
+    const linked = await window.zhiji.setConversationWorkspace(conversation.id, id);
+    state.conversations = linked.conversations || state.conversations;
+    replaceConversation(linked.conversation);
+  }
+  paintList();
+  paintWorkspaces();
+  $('rail-workspace').click();
+}
+async function addWorkspace() {
+  if (state.busy) return;
+  const saved = await window.zhiji.chooseWorkspace();
+  if (!saved) return;
+  state.workspaces = saved.workspaces || state.workspaces;
+  const conversation = active();
+  if (conversation) {
+    const linked = await window.zhiji.setConversationWorkspace(conversation.id, saved.workspace.id);
+    state.conversations = linked.conversations || state.conversations;
+    const found = state.conversations.find((item) => item.id === conversation.id);
+    if (found) replaceConversation(found);
+  }
+  paintWorkspaces();
+  paintList();
+  paintHead();
+}
 function paintList() {
   const host = $('conv-list');
   const pinHost = $('pin-slot');
@@ -478,6 +539,8 @@ function paintList() {
     card.type = 'button';
     const copy = el('span', 'pin-copy');
     copy.append(el('span', 'pin-title', pinned.title), el('span', 'conv-preview', pinned.preview || '还没有开口'));
+    const pinWorkspace = state.workspaces.find((workspace) => workspace.id === pinned.workspaceId);
+    if (pinWorkspace) copy.append(el('span', 'conv-workspace', pinWorkspace.name));
     card.append(convFace(pinned, pinned.id === state.activeId ? 'lg' : 'sm'), copy);
     card.addEventListener('click', () => selectConversation(pinned.id));
     pinHost.append(card);
@@ -491,6 +554,8 @@ function paintList() {
     const line = el('span', 'conv-line');
     line.append(el('span', 'conv-name', item.title));
     copy.append(line, el('span', 'conv-preview', item.preview || '还没有开口'));
+    const workspace = state.workspaces.find((entry) => entry.id === item.workspaceId);
+    if (workspace) copy.append(el('span', 'conv-workspace', workspace.name));
     button.append(convFace(item), copy);
     button.addEventListener('click', () => selectConversation(item.id));
     host.append(button);
@@ -527,7 +592,9 @@ function paintHead() {
     chip.append(roleFace(agentId, 'xs', agentId === 'zhiji'), el('span', null, agentById(agentId).name));
   }
   const profile = state.profiles.find((item) => item.id === conversation.profileId);
+  const workspace = state.workspaces.find((item) => item.id === conversation.workspaceId);
   const bits = [watching(profile)];
+  if (workspace) bits.push('工作区 ' + workspace.name);
   if (state.snapshot && state.snapshot.id === conversation.snapshotId && state.snapshot.castAt) bits.push('起局 ' + shortCast(state.snapshot.castAt));
   chip.title = bits.filter(Boolean).join(' · ');
 }
@@ -570,6 +637,7 @@ function paintThread(stick) {
     const mine = message.speaker === 'user';
     const starts = mine || gap || message.speaker !== lastSpeaker;
     const row = el('div', 'msg ' + (mine ? 'is-user' : 'is-agent') + (starts ? '' : ' is-cont'));
+    row.dataset.messageId = message.id;
     const body = el('div', 'msg-body');
     if (!mine && starts) body.append(el('div', 'msg-name', agentById(message.speaker).name));
     const wrap = el('div', 'bubble-wrap');
@@ -611,7 +679,8 @@ function paintThread(stick) {
     const wrap = el('div', 'bubble-wrap');
     const streamed = state.streamText && state.streamRole === state.typing;
     const liveBubble = streamed ? el('div', 'bubble') : el('div', 'bubble is-poem', state.typingPoem);
-    if (streamed) fillBubble(liveBubble, state.streamText, '');
+    liveBubble.id = 'active-reply';
+    if (streamed) liveBubble.textContent = state.streamText;
     wrap.append(liveBubble);
     body.append(el('div', 'msg-name', agent.name), wrap);
     row.append(roleFace(state.typing, 'sm', state.typing === 'zhiji'), body);
@@ -621,6 +690,22 @@ function paintThread(stick) {
     host.append(failureCard());
   }
   if (stick || near) host.scrollTop = host.scrollHeight;
+}
+function appendStreamPiece(piece) {
+  const host = $('transcript');
+  const follow = host.scrollHeight - host.clientHeight - host.scrollTop < 96;
+  const bubble = $('active-reply');
+  state.streamText += piece;
+  if (!bubble) return paintThread(follow);
+  if (bubble.classList.contains('is-poem')) {
+    bubble.classList.remove('is-poem');
+    bubble.textContent = '';
+    applyLivePose();
+  }
+  const text = bubble.lastChild;
+  if (text?.nodeType === Node.TEXT_NODE) text.appendData(piece);
+  else bubble.append(document.createTextNode(piece));
+  if (follow) host.scrollTop = host.scrollHeight;
 }
 function emptyHint(conversation) {
   if (conversation.kind === 'group') return '把一件具体的事说给知几。想让紫微和奇门看同一张盘，点「请两位参看」。';
@@ -642,6 +727,8 @@ function reactionRow(message) {
   for (const item of groupedReactions(message)) {
     const chip = el('button', 'reaction' + (item.actors.includes('user') ? ' is-own' : ''), item.emoji + (item.actors.length > 1 ? ' ' + item.actors.length : ''));
     chip.type = 'button';
+    chip.title = item.actors.map((actor) => actor === 'user' ? '你' : agentById(actor).name).join('、');
+    chip.setAttribute('aria-label', chip.title + ' 贴了 ' + item.emoji);
     chip.addEventListener('click', () => toggleReaction(message.id, item.emoji, 'user'));
     host.append(chip);
   }
@@ -669,14 +756,21 @@ function messageActions(message) {
   react.type = 'button';
   react.setAttribute('aria-label', '贴表情');
   react.append(svgIcon('<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 14.2c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5M9 10.2h.1M15 10.2h.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'));
-  const pop = reactionPicker(message, react);
+  let pop;
   react.addEventListener('click', () => {
+    if (!pop) {
+      pop = reactionPicker(message, react);
+      bar.append(pop);
+    }
     const opening = pop.hidden;
-    document.querySelectorAll('.react-pop').forEach((node) => { node.hidden = true; });
+    document.querySelectorAll('.react-pop').forEach(node => { node.hidden = true; });
     pop.hidden = !opening;
     if (opening) {
-      const field = pop.querySelector('input');
-      if (field) field.focus();
+      pop.querySelector('.emoji-expanded').hidden = true;
+      const rect = react.getBoundingClientRect();
+      pop.style.left = Math.max(8, Math.min(rect.left - 90, innerWidth - 256)) + 'px';
+      pop.style.top = Math.max(8, Math.min(rect.bottom + 5, innerHeight - 222)) + 'px';
+      pop.querySelector('button').focus({preventScroll:true});
     } else react.focus();
   });
   const copy = document.createElement('button');
@@ -697,7 +791,18 @@ function messageActions(message) {
       copy.setAttribute('aria-label', '复制');
     }, 1200);
   });
-  bar.append(react, pop, copy);
+  const thread = el('button', '', '');
+  thread.type = 'button';
+  thread.setAttribute('aria-label','打开讨论串');
+  thread.append(svgIcon('<path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.6"/>'));
+  thread.onclick = () => {
+    state.evidenceMessageId = null;
+    state.detailOpen = true;
+    state.memberFocus = 'thread';
+    state.threadId = message.id;
+    paintDrawer();
+  };
+  bar.append(react, thread, copy);
   if (message.evidence && message.evidence.length) {
     const more = document.createElement('button');
     more.type = 'button';
@@ -812,15 +917,54 @@ function reactionPicker(message, opener) {
       closeTo('');
     }
   });
-  pop.append(search, cats, grid);
+  pop.classList.add('emoji-pop');
+  const quick = el('div', 'emoji-quick');
+  for (const emoji of EMOJI_CATALOG.常用) {
+    const pick = el('button', '', emoji);
+    pick.type = 'button';
+    pick.title = EMOJI_NAME[emoji];
+    pick.onclick = () => closeTo(emoji);
+    quick.append(pick);
+  }
+  const expanded = el('div', 'emoji-expanded');
+  expanded.hidden = true;
+  expanded.append(search, cats, grid);
+  const expand = el('button', '', '＋');
+  expand.type = 'button';
+  expand.setAttribute('aria-label','更多表情');
+  expand.onclick = () => { expanded.hidden = false; search.focus(); };
+  quick.append(expand);
+  pop.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeTo('');
+  });
+  pop.append(quick, expanded);
   paint();
   return pop;
 }
-async function toggleReaction(messageId, emoji, actor) {
+async function toggleReaction(messageId, emoji, actor = 'user') {
   const saved = await window.zhiji.toggleReaction({ messageId, emoji, actor });
   const index = state.messages.findIndex((item) => item.id === saved.message.id);
-  if (index >= 0) state.messages[index] = saved.message;
-  paintThread(false);
+  if (index < 0) return;
+  const message = state.messages[index];
+  message.reactions = saved.message.reactions;
+  const wrap = document.querySelector('[data-message-id="' + CSS.escape(messageId) + '"] .bubble-wrap');
+  if (!wrap) return;
+  const hadFocus = wrap.querySelector('.reactions')?.contains(document.activeElement);
+  wrap.querySelector('.reactions')?.remove();
+  if (message.reactions?.length) wrap.append(reactionRow(message));
+  const chip = [...wrap.querySelectorAll('.reaction')].find(item => item.textContent.startsWith(emoji));
+  if (chip && !reduceMotion()) chip.animate([{transform:'scale(.82)'},{transform:'scale(1.08)'},{transform:'scale(1)'}],200);
+  if (hadFocus) (chip || wrap.querySelector('.msg-actions button'))?.focus({preventScroll:true});
+  if (actor === 'user') {
+    const positive = ['👌', '👍', '❤️', '🙏', '😄', '🌸', '✨'];
+    const hasAgent = (message.reactions || []).some((item) => item.actor !== 'user');
+    if (message.speaker === 'zhiji' && positive.includes(emoji) && !hasAgent) {
+      const reply = emoji === '❤️' || emoji === '🌸' || emoji === '✨' ? '🌸' : emoji === '🙏' ? '🙏' : emoji === '😄' ? '😄' : '👌';
+      setTimeout(() => {
+        if (state.messages.some((item) => item.id === messageId)) toggleReaction(messageId, reply, 'zhiji').catch(() => {});
+      }, 420);
+    }
+  }
 }
 function fillBubble(node, text, messageId) {
   const clean = String(text || '').replace(/\*\*/g, '').replace(/^#{1,6}\s+/gm, '');
@@ -869,28 +1013,83 @@ function paintDetail(drawer) {
     state.memberFocus = '';
     paintDrawer();
   });
-  head.append(close);
+  const expand = el('button','text',drawer.classList.contains('expanded') ? '还原' : '最大化');
+  expand.onclick = () => { drawer.classList.toggle('expanded'); paintDrawer(); };
+  head.append(expand,close);
   drawer.append(head);
   if (!conversation) return;
+  const show = key => { state.memberFocus = key; paintDrawer(); };
+  const action = (label, click) => {
+    const button = el('button', 'detail-action', label);
+    button.type = 'button';
+    button.onclick = click;
+    drawer.append(button);
+    return button;
+  };
+  if (!state.memberFocus) {
+    head.querySelector('h2').textContent = '会话详情';
+    for (const [key, title, hint] of [['info','角色信息','设置与活动'],['docs','文档','浏览本次会话的文档'],['team','协作','成员职责与会诊分工']]) {
+      action(title, () => show(key));
+      drawer.lastChild.append(el('small', '', hint));
+    }
+    action('新项目 · 从空白开始', () => createProject().catch((error) => showFormError('profile-error', error)));
+    action('清空这席记忆', () => clearCurrentMemory().catch((error) => { state.failure = { code: 'bad', message: errorText(error) }; paintThread(true); }));
+    return;
+  }
+  action('‹ 会话详情', () => show(''));
+  if (state.memberFocus === 'thread') {
+    const msg = state.messages.find(item=>item.id === state.threadId);
+    if (!msg) return;
+    head.querySelector('h2').textContent = '讨论串';
+    drawer.append(el('blockquote','',msg.content));
+    const replies = el('div','thread-notes');
+    const input = el('textarea','');
+    input.placeholder = '添加讨论'; input.maxLength = 4000;
+    const refresh = async () => {
+      const notes = await window.zhiji.threadNotes(msg.id);
+      replies.replaceChildren(...notes.map(note => {
+        const row = el('div', 'thread-note');
+        row.append(el('strong', 'thread-note-author', note.speaker === 'zhiji' ? '知几' : '你'), el('p', '', note.body));
+        return row;
+      }));
+    };
+    drawer.append(replies,input);
+    action('添加讨论',async event => {
+      const send = event.currentTarget;
+      send.disabled = true;
+      try { await window.zhiji.addThreadNote({message:msg.id,body:input.value,speaker:'user'}); input.value = ''; await refresh(); }
+      catch(error) { input.setCustomValidity(errorText(error)); input.reportValidity(); }
+      finally { send.disabled = false; }
+    });
+    const ask = action('让知几接这条', () => runThreadTurn(msg.id));
+    ask.insertAdjacentElement('beforebegin', el('p','thread-agent-line','知几会读这条讨论串和当前工作区，再接着写。'));
+    input.oninput = () => input.setCustomValidity('');
+    refresh();
+    return;
+  }
+  if (state.memberFocus === 'docs') {
+    renderRoomDocs(drawer, conversation.id);
+    return;
+  }
   for (const id of conversation.memberIds) {
     const agent = agentById(id);
-    const button = el('button', 'member-row' + (state.memberFocus === id ? ' is-on' : ''));
-    button.type = 'button';
-    button.append(roleFace(id, 'xs', false), el('span', null, agent.name));
-    button.addEventListener('click', () => {
-      state.memberFocus = state.memberFocus === id ? '' : id;
-      paintDrawer();
-    });
-    drawer.append(button);
-    if (state.memberFocus === id) drawer.append(el('p', 'sheet-note', agent.blurb || ''));
+    const row = el('div','member-row');
+    row.append(roleFace(id,'xs',false), el('strong','',agent.name));
+    drawer.append(row, el('p','sheet-note',agent.blurb));
   }
-  const profile = state.profiles.find((item) => item.id === conversation.profileId);
-  if (profile) drawer.append(el('p', 'sheet-note', '命主 · ' + profile.name));
-  const matter = state.pending && state.pending.matter && state.pending.matter.event;
-  if (matter) drawer.append(el('p', 'sheet-note', '事项 · ' + matter));
-  if (state.snapshot && state.snapshot.castAt) drawer.append(el('p', 'sheet-note', '起局 · ' + state.snapshot.castAt));
-  const latest = [...state.messages].reverse().find((item) => item.speaker !== 'user' && item.speaker !== 'note' && item.delivery);
-  if (latest) drawer.append(el('p', 'sheet-note', deliveryFact(latest)));
+  if (state.memberFocus === 'team') {
+    action('请两位参看', () => runTurn({action:'invite'}));
+    drawer.lastChild.disabled = state.busy || conversation.kind !== 'group' || !state.messages.some(m => m.speaker === 'user');
+    return;
+  }
+  action('知几与个人设置', openSettings);
+  action('查看提醒', openReminders);
+  const profile = state.profiles.find(item => item.id === conversation.profileId);
+  if (profile) drawer.append(el('p','sheet-note','命主 · ' + profile.name));
+  if (state.snapshot?.castAt) drawer.append(el('p','sheet-note','起局 · ' + state.snapshot.castAt));
+  for (const message of state.messages.filter(item => item.delivery).slice(-5).reverse()) {
+    drawer.append(el('p','sheet-note',formatWhen(message.createdAt) + ' · ' + deliveryFact(message)));
+  }
 }
 function deliveryFact(message) {
   const delivery = message.delivery || {};
@@ -913,6 +1112,7 @@ function deliveryControl(message) {
 }
 function paintDrawer() {
   const drawer = $('drawer');
+  if (!state.detailOpen || state.evidenceMessageId) drawer.classList.remove('expanded');
   const message = state.messages.find((item) => item.id === state.evidenceMessageId);
   if (!message || !message.evidence || !message.evidence.length) {
     if (state.detailOpen) {
@@ -1073,6 +1273,7 @@ function paintShell() {
   $('side-avatar').replaceChildren(avatarNode(userSpec(state.identity)));
   paintModelButton();
   paintList();
+  paintWorkspaces();
   paintHead();
   paintThread(false);
   paintDrawer();
@@ -1089,6 +1290,7 @@ function applyBootstrap(data) {
   state.agents = data.agents || [];
   state.profiles = data.profiles || [];
   state.conversations = data.conversations || [];
+  state.workspaces = data.workspaces || [];
   state.activeId = data.activeConversationId;
 }
 async function showActive() {
@@ -1102,6 +1304,7 @@ async function showActive() {
 async function selectConversation(id) {
   if (state.busy || id === state.activeId) return;
   state.activeId = id;
+  state.memberFocus = '';
   state.failure = null;
   state.needProfile = false;
   state.evidenceMessageId = null;
@@ -1165,10 +1368,96 @@ async function ensureSnapshot(force) {
   state.recastIds.delete(conversation.id);
   return saved.snapshot;
 }
-async function runTurn(options) {
+async function workspaceContext(conversation) {
+  if (!conversation || !conversation.workspaceId) return null;
+  const workspace = state.workspaces.find((item) => item.id === conversation.workspaceId);
+  if (!workspace) return null;
+  try {
+    const result = await window.zhiji.workspaceFiles(workspace.id);
+    return { name: workspace.name, files: (result.files || []).map((file) => ({ name: file.name })) };
+  } catch {
+    return { name: workspace.name, files: [] };
+  }
+}
+async function runThreadTurn(messageId) {
+  if (state.busy) return;
+  const message = state.messages.find((item) => item.id === messageId);
+  if (!message) return;
+  state.busy = true;
+  paintDrawer();
+  try {
+    const notes = await window.zhiji.threadNotes(message.id);
+    const workspace = await workspaceContext(active());
+    const thread = [
+      { speaker: 'user', content: message.content },
+      ...notes.map((note) => ({ speaker: note.speaker === 'zhiji' ? 'zhiji' : 'user', content: note.body }))
+    ];
+    const result = await window.zhiji.speak({
+      roleId: 'zhiji',
+      question: message.content,
+      history: thread.slice(-8),
+      mode: 'chat',
+      task: 'chat',
+      workspace,
+      thread,
+      preference: agentById('zhiji').preference
+    });
+    if (!result.ok) throw new Error(result.message || '知几没有接上这条讨论。');
+    await window.zhiji.addThreadNote({ message: message.id, body: result.content, speaker: 'zhiji' });
+    paintDrawer();
+  } catch (error) {
+    const line = $('thread-agent-line');
+    if (line) line.textContent = errorText(error);
+    else paintDrawer();
+  } finally {
+    state.busy = false;
+    paintComposer();
+    paintDrawer();
+  }
+}
+async function createProject() {
+  if (state.busy) return;
+  const workspaceId = active() && active().workspaceId || null;
+  const created = await window.zhiji.createConversation({ kind: 'dm', agentId: 'zhiji', workspaceId });
+  state.conversations = created.conversations || state.conversations;
+  state.activeId = created.conversation.id;
+  state.failure = null;
+  state.needProfile = false;
+  state.memberFocus = '';
+  await showActive();
+  $('draft').focus();
+}
+async function clearCurrentMemory() {
   if (state.busy) return;
   const conversation = active();
   if (!conversation) return;
+  if (!window.confirm('清空这席对话的消息、讨论串和起局记录？命主档案和工作区保留。')) return;
+  try {
+    const result = await window.zhiji.clearConversation(conversation.id);
+    state.conversations = result.conversations || state.conversations;
+    state.messages = [];
+    state.snapshot = null;
+    state.memberFocus = '';
+    await showActive();
+  } catch (error) {
+    state.failure = { code: 'bad', message: errorText(error) };
+    paintThread(true);
+  }
+}
+async function runTurn(options) {
+  if (state.busy) return;
+  let conversation = active();
+  if (!conversation) return;
+  if (!conversation.workspaceId) {
+    try {
+      const ensured = await window.zhiji.ensureDefaultWorkspace(conversation.id);
+      state.workspaces = ensured.workspaces || state.workspaces;
+      if (ensured.conversation) replaceConversation(ensured.conversation);
+      conversation = active();
+      paintWorkspaces();
+      paintList();
+    } catch { /* 工作区建不出来，不挡这一问 */ }
+  }
   const resume = Boolean(options && options.resume);
   state.busy = true;
   state.failure = null;
@@ -1280,8 +1569,7 @@ async function runTurn(options) {
       const stopDelta = window.zhiji.onSpeakDelta((piece) => {
         if (generation !== state.speakGen || !piece) return;
         if (!state.streamText && (state.ajiPose === 'cast' || state.ajiPose === 'sorry')) state.ajiPose = 'front';
-        state.streamText += piece;
-        paintThread(true);
+        appendStreamPiece(piece);
       });
       const verseTimer = setInterval(rotateWaitingPoem, 3600);
       let result;
@@ -1299,7 +1587,8 @@ async function runTurn(options) {
         castAt: state.snapshot && plan !== 'none' ? state.snapshot.castAt : null,
         timeMode: state.snapshot && plan !== 'none' ? state.snapshot.timeMode : null,
         guide: state.snapshot && plan !== 'none' ? state.snapshot.guide : null,
-        peers: peersOf(pending)
+        peers: peersOf(pending),
+        workspace: await workspaceContext(conversationNow)
         });
       } finally {
         clearInterval(verseTimer);
@@ -1520,12 +1809,7 @@ function resizeDraft() {
   draft.style.height = Math.min(draft.scrollHeight, 140) + 'px';
 }
 function modelButtonLabel() {
-  const settings = state.modelSettings || {};
-  const effort = settings.effort === 'careful' ? '细读' : '快速';
-  if (settings.provider === 'api') return '云端 API · ' + (settings.apiModel || '未填模型') + ' · ' + effort;
-  const found = state.localModels.find((item) => item.id === settings.model);
-  const name = found ? found.name : String(settings.model || '本地模型').split('/').pop();
-  return '本机 · ' + name + ' · ' + effort;
+  return 'n8n · GLM-4-Plus · 会诊网关';
 }
 function paintPeek() {
   const peek = $('composer-peek');
@@ -1550,8 +1834,7 @@ async function continueReply(message) {
   const generation = ++state.speakGen;
   const stopDelta = window.zhiji.onSpeakDelta((piece) => {
     if (generation !== state.speakGen || !piece) return;
-    state.streamText += piece;
-    paintThread(true);
+    appendStreamPiece(piece);
   });
   try {
     const result = await window.zhiji.speak({
@@ -1647,7 +1930,7 @@ async function openApi() {
   $('api-key').value = '';
   $('api-error').hidden = true;
   const preview = await window.zhiji.previewSend({
-    question: state.pending && state.pending.text || '下个月我会参加英语六级考试。我通过的概率大吗？',
+    question: state.pending && state.pending.text || '下个月有一场考试。我能过吗？',
     history: state.messages.slice(-4).map((item) => ({ speaker: item.speaker, content: item.content })),
     evidence: state.snapshot && state.snapshot.evidence || []
   });
@@ -1865,8 +2148,13 @@ function bind() {
     if (event.key === 'Enter') $('welcome-enter').click();
   });
   $('welcome-enter').addEventListener('click', async () => {
-    $('welcome-enter').disabled = true;
     $('welcome-error').hidden = true;
+    if (!$('welcome-name').value.trim()) {
+      showFormError('welcome-error', new Error('先写一个称呼，再进知几。'));
+      $('welcome-name').focus();
+      return;
+    }
+    $('welcome-enter').disabled = true;
     try {
       const data = await window.zhiji.setIdentity({ nickname: $('welcome-name').value, avatar: state.welcomeAvatar });
       applyBootstrap(data);
@@ -1885,6 +2173,10 @@ function bind() {
     state.query = $('search').value;
     paintList();
   });
+  $('workspace-add').addEventListener('click', () => addWorkspace().catch((error) => {
+    state.failure = { code: 'bad', message: errorText(error) };
+    paintThread(true);
+  }));
   $('new-chat').addEventListener('click', () => {
     const menu = $('new-menu');
     menu.hidden = !menu.hidden;
@@ -1901,7 +2193,8 @@ function bind() {
       return;
     }
     try {
-      const created = await window.zhiji.createConversation({ kind: 'dm', agentId: kind });
+      const workspaceId = active() && active().workspaceId || null;
+      const created = await window.zhiji.createConversation({ kind: 'dm', agentId: kind, workspaceId });
       state.conversations = created.conversations;
       state.activeId = created.conversation.id;
       state.failure = null;
@@ -1920,7 +2213,8 @@ function bind() {
       const created = await window.zhiji.createConversation({
         kind: 'group',
         title: $('group-title').value.trim() || '新的群聊',
-        memberIds
+        memberIds,
+        workspaceId: active() && active().workspaceId || null
       });
       $('group-dialog').close();
       state.conversations = created.conversations;
@@ -2077,6 +2371,11 @@ function bind() {
       $('trial-line').textContent = errorText(error);
     }
   });
+  $('use-deepseek').onclick = () => {
+    $('api-base').value = 'https://api.deepseek.com';
+    $('api-model').value = 'deepseek-flash';
+    $('api-key').focus();
+  };
   $('api-close').addEventListener('click', () => $('api-dialog').close());
   $('api-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -2113,7 +2412,7 @@ function bind() {
   });
   $('cases-close').addEventListener('click', () => $('cases-dialog').close());
   $('cases-model').addEventListener('click', async () => {
-    $('cases-model-line').textContent = '正在用当前模型读六级那一题。';
+    $('cases-model-line').textContent = '正在用当前模型读这一题。';
     try {
       const trial = await window.zhiji.runTrial();
       state.modelSettings = await window.zhiji.modelSettings();
@@ -2233,6 +2532,11 @@ function bind() {
   $('settings-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     $('settings-error').hidden = true;
+    if (!$('settings-name').value.trim()) {
+      showFormError('settings-error', new Error('先写一个称呼。'));
+      $('settings-name').focus();
+      return;
+    }
     try {
       state.identity = await window.zhiji.updateIdentity({ nickname: $('settings-name').value, avatar: state.settingsAvatar });
       const preference = document.querySelector('#settings-form input[name="preference"]:checked').value;
@@ -2293,9 +2597,6 @@ async function init() {
   try {
     const data = await window.zhiji.bootstrap();
     applyBootstrap(data);
-    state.modelSettings = await window.zhiji.modelSettings();
-    const listed = await window.zhiji.listLocalModels().catch(() => ({ models: [] }));
-    state.localModels = listed.models || [];
     $('boot').hidden = true;
     if (!data.identity) {
       $('welcome').hidden = false;
@@ -2305,7 +2606,6 @@ async function init() {
     }
     $('shell').hidden = false;
     await showActive();
-    state.model = await window.zhiji.modelStatus();
     paintModelButton();
     setInterval(() => {
       if (reduceMotion() || !state.typing || state.ajiPose !== 'cast') return;

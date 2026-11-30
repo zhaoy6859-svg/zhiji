@@ -32,6 +32,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.2h14v8.6H8.4L5 17.6V6.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
         <span class="rail-label">消息</span>
       </button>
+      <button class="rail-btn" id="rail-library" aria-label="资料库" title="资料库"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4z M10 4h4v16h-4z M16 6l3-1 3 14-3 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rail-label">资料库</span></button>
+      <button class="rail-btn" id="rail-wiki" aria-label="知识库" title="知识库"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 3 5v14q5-2 9 1 4-3 9-1V5q-5-2-9 1v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rail-label">知识库</span></button>
+      <button class="rail-btn" id="rail-workspace" aria-label="工作区" title="工作区"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h6l1.6 2h9.4v8.8a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7z M3.5 7.5V5.7A1.7 1.7 0 0 1 5.2 4h4l1.5 2h8.1a1.7 1.7 0 0 1 1.7 1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rail-label">工作区</span></button>
+      <button class="rail-btn" id="rail-connections" aria-label="连接" title="连接"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0z M12 17v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rail-label">连接</span></button>
+      <button class="rail-btn" id="rail-reminders" aria-label="提醒" title="提醒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-4V9a5 5 0 0 0-10 0v4z M10 20q2 2 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rail-label">提醒</span></button>
       <button class="rail-btn" id="rail-profiles" type="button" aria-label="命主">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.6 18.2c1.1-2 2.9-3 5.4-3s4.3 1 5.4 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
         <span class="rail-label">命主</span>
@@ -39,6 +44,26 @@
       <span class="rail-spacer"></span>
       <button class="rail-user" id="side-user" type="button" aria-label="设置"><span id="side-avatar"></span></button>
     </nav>
+    <section id="work-area" hidden>
+      <header><h1 id="work-title"></h1><button id="work-back" class="text">返回消息</button></header>
+      <div class="work-inner">
+        <section id="work-workspace" hidden>
+          <h2>工作区</h2>
+          <p class="sheet-note">把一个本地文件夹绑定到当前会话。知几只会使用你亲手引用的文件；不会扫描整台电脑。</p>
+          <button id="workspace-pick" class="work-line" type="button">选择文件夹</button>
+          <p id="workspace-status" class="sheet-note">还没有选择工作区</p>
+          <div id="workspace-files"></div>
+          <button id="workspace-bind" class="work-line" type="button">绑定到当前会话</button>
+        </section>
+        <section id="work-library" hidden>
+          <nav class="doc-tabs" id="doc-tabs"><button data-docs="mine">我的文档</button><button data-docs="shared">会话文档</button><button data-docs="meeting">会议记录</button><button data-docs="search">消息检索</button></nav>
+          <section id="doc-browser"><div class="doc-tools"><button id="doc-up" hidden>上一级</button><button id="doc-new">新建文档</button><button id="doc-folder">新建文件夹</button><button id="doc-import">导入文本</button><button id="folder-import">导入文本文件夹</button><input id="doc-tree" type="file" webkitdirectory multiple hidden><input id="doc-file" type="file" accept=".txt,.md,.csv" multiple hidden><select id="doc-type" aria-label="类型"><option value="">所有类型</option><option value="file">文档</option><option value="folder">文件夹</option><option value="meeting">会议记录</option></select><select id="doc-sort" aria-label="排序"><option value="time">最近修改</option><option value="name">按名称</option></select></div><div id="doc-list"></div></section>
+          <section id="msg-search-section" hidden><input type="search" id="library-search" placeholder="搜索所有会话的正文或标题" aria-label="搜索消息"><div id="library-results"></div></section></section>
+        <section id="work-wiki" hidden><nav class="doc-tabs" id="wiki-tabs"><button data-tab="profile">个人资料</button><button data-tab="pages">知识条目</button><button data-tab="daily">会话日报</button></nav><div id="wiki-overview"></div><div class="wiki-index" id="wiki-index"><button class="enter slim" id="wiki-new">新建条目</button><div id="wiki-list"></div></div><form id="wiki-form"><label class="field">标题<input id="wiki-title" required maxlength="120"></label><label class="field">分类<select id="wiki-category"><option>主题</option><option>项目</option><option>人物</option><option>机构</option></select></label><label class="field">正文<textarea id="wiki-body" rows="12"></textarea></label><button class="enter slim">保存条目</button></form></section>
+        <section id="work-connections" hidden><h2>本地模型</h2><div id="connection-models"></div><h2>外部服务</h2><button id="connection-api" class="work-line">配置 API 连接</button><button id="connection-hf" class="work-line">在 Hugging Face 查找模型 ↗</button></section>
+        <p id="work-status" role="status"></p>
+      </div>
+    </section>
     <aside class="sidebar" id="sidebar" aria-label="会话">
       <header class="side-head">
         <span class="side-title">消息</span>
@@ -48,10 +73,8 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </button>
           <div class="popover" id="new-menu" hidden>
-          <button type="button" data-new="zhiji">和知几另起一段</button>
-          <button type="button" data-new="ziwei">私聊紫微</button>
-          <button type="button" data-new="qimen">私聊奇门</button>
-          <button type="button" data-new="group">建一个群</button>
+          <button type="button" data-new="zhiji">新项目 · 和知几另起一段</button>
+          <button type="button" data-new="group">建一个群（可请紫微、奇门）</button>
         </div>
         </div>
       </header>
@@ -62,6 +85,11 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </label>
       <div id="pin-slot"></div>
+      <div class="side-section workspace-head">
+        <button class="section-toggle" id="workspace-toggle" type="button">工作区</button>
+        <button class="mini-add" id="workspace-add" type="button" aria-label="选择工作区">+</button>
+      </div>
+      <div class="workspace-list" id="workspace-list"></div>
       <div class="side-section">
         <button class="section-toggle" id="section-toggle" type="button">消息</button>
       </div>
@@ -98,20 +126,21 @@
               <input id="attach-input" type="file" multiple hidden>
               <button class="model-switch" id="model-switch" type="button">本机 · 本地模型 · 快速</button>
               <div class="model-pop" id="model-pop" hidden>
-                <div class="effort" id="effort">
+                <p class="model-note">生成固定经 n8n · GLM-4-Plus。模型、prompt 和重试都在 n8n 工作流里改，桌面端不再直连模型。</p>
+                <div class="effort" id="effort" hidden>
                   <button type="button" data-effort="fast">快速</button>
                   <button type="button" data-effort="careful">细读</button>
                 </div>
-                <div id="model-list"></div>
+                <div id="model-list" hidden></div>
                 <button type="button" id="more-profile">命主档案</button>
                 <button type="button" id="invite">请两位参看</button>
                 <button type="button" id="more-recast">重新起局</button>
-                <button type="button" id="more-cases">盘例评测</button>
                 <button type="button" id="open-reminders">提醒（生日、约定）</button>
                 <button type="button" id="open-api">自带 API</button>
                 <button type="button" id="open-hf">去 Hugging Face 选模型</button>
-                <button type="button" id="run-trial">试答这三题</button>
-                <p id="trial-line"></p>
+                <button type="button" id="more-cases" hidden>盘例评测</button>
+                <button type="button" id="run-trial" hidden>试答这三题</button>
+                <p id="trial-line" hidden></p>
               </div>
               <p class="voice-line" id="voice-line" hidden></p>
               <button class="send is-mic" id="voice" type="button" aria-label="开始录音">
@@ -129,7 +158,7 @@
           </form>
         </div>
       </div>
-      <aside class="drawer" id="drawer" hidden aria-label="盘面依据"></aside>
+      <div id="drawer-grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整详情宽度"></div><aside class="drawer" id="drawer" hidden aria-label="详情面板"></aside>
       </div>
     </section>
   </div>
@@ -197,6 +226,10 @@
     </form>
   </dialog>
 
+  <dialog class="sheet" id="doc-dialog"><form class="sheet-card" id="doc-form">
+    <header class="sheet-head"><h2 id="doc-heading">文档</h2><button type="button" class="text" id="doc-close">关闭</button></header>
+    <label class="field">名称<input id="doc-name" required maxlength="160"></label><label class="field" id="doc-text-label">正文<textarea id="doc-text" rows="12"></textarea></label>
+    <p role="status" id="doc-status"></p><button class="enter slim">保存</button></form></dialog>
   <dialog class="sheet" id="api-dialog">
     <form class="sheet-card" id="api-form">
       <header class="sheet-head">
@@ -204,6 +237,7 @@
         <button class="text" type="button" id="api-close">关闭</button>
       </header>
       <p class="sheet-note">兼容 OpenAI 的接口。密钥只进系统钥匙串。本地失败时不会自己切过来。</p>
+      <button type="button" class="text" id="use-deepseek">使用 DeepSeek 官方配置</button>
       <label class="field">服务地址
         <input id="api-base" placeholder="https://api.openai.com" autocomplete="off">
       </label>
@@ -232,7 +266,7 @@
       <p class="sheet-note" id="cases-school"></p>
       <div id="cases-body"></div>
       <p class="form-error" id="cases-error" role="alert" hidden></p>
-      <button class="enter slim" id="cases-model" type="button">用当前模型读六级那一题</button>
+      <button class="enter slim" id="cases-model" type="button">用当前模型读这一题</button>
       <p class="sheet-note" id="cases-model-line"></p>
     </form>
   </dialog>
@@ -288,7 +322,7 @@
         </div>
         <div class="reminder-fields">
           <label class="field">记什么
-            <input id="reminder-title" maxlength="24" placeholder="六级考试、妈妈生日">
+            <input id="reminder-title" maxlength="24" placeholder="一场考试、妈妈生日">
           </label>
           <label class="field">哪一天
             <input id="reminder-date" type="date" min="1900-01-01" max="2100-12-31">
@@ -349,5 +383,7 @@
   <script src="../lab/chart-core.js"></script>
   <script src="turn.js"></script>
   <script src="chat.js"></script>
+  <script src="documents.js"></script>
+  <script src="work-area.js"></script>
 </body>
 </html>

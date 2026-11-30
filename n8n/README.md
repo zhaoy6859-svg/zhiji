@@ -62,3 +62,13 @@ http://127.0.0.1:5678/webhook/zhiji-consult
 - 本地上下文：app 会发 `context.file` 与 `context.calendar`；n8n 只作辅助，不当盘面 facts
 
 > n8n 里还有几个同名旧副本，都是未激活的，不要删错当前两条。
+
+
+## 桌面端必经网关（2026-11-30）
+
+- 工作流：`知几 · n8n 会诊网关`，ID `g7MYSEfbv8wYTnFI`
+- Webhook：`http://127.0.0.1:5678/webhook/zhiji-speak`
+- 输入：`roleId / question / task / matter / angle / timeMode / history / evidence / workspace / thread / peers`
+- 输出：`{ content, model, evidence }`
+- Electron 的 `zhiji:speak` 只调用这条；n8n 不在时返回错误，不回退本地模型
+- 旧 `/webhook/zhiji-consult` 仅保留给 `lab/`

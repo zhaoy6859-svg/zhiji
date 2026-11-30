@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f2e7">
+<title>知几 · 把一件眼前的事，推演到能行动</title>
+<meta name="description" content="知几：紫微看长期结构，奇门看当下时空。每个判断带盘面依据，信息不够就说不够。">
+<style>
+:root{
+  --paper:#f7f2e7; --paper-2:#fffaf0; --ink:#20201d; --pine:#1d5647;
+  --muted:#6d6a60; --line:rgba(32,32,29,.13); --red:#b4442f;
+  --kai:"Kaiti SC","STKaiti","KaiTi","Songti SC",serif;
+  --sans:system-ui,-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);font:15px/1.75 var(--sans);
+  background:
+    radial-gradient(ellipse 60% 45% at 88% 8%,rgba(29,86,71,.08),transparent 65%),
+    radial-gradient(ellipse 45% 35% at 5% 72%,rgba(180,68,47,.06),transparent 70%),
+    var(--paper);
+}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.seal{
+  display:inline-grid;place-items:center;width:34px;height:34px;background:var(--red);
+  color:#fff7e8;font:700 20px/1 var(--kai);border-radius:5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)
+}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:72px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand b{font:600 25px/1 var(--kai);letter-spacing:.2em;color:var(--pine)}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.22em;margin-top:5px}
+.nav{display:flex;gap:22px;font-size:12px;color:var(--muted)}
+.nav a{text-decoration:none}
+.nav a:hover{color:var(--pine)}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding:82px 0 68px}
+.kicker{color:var(--red);font-size:11px;letter-spacing:.2em;margin-bottom:16px}
+h1{font:500 clamp(38px,5vw,68px)/1.28 var(--kai);letter-spacing:.04em;margin:0 0 22px;color:var(--pine)}
+.lead{font-size:17px;color:#3e3b33;max-width:570px;margin:0 0 12px}
+.sub{color:var(--muted);font-size:13px;max-width:560px}
+.hero-card{position:relative;display:grid;place-items:center;min-height:420px}
+.hero-card:before{
+  content:"";position:absolute;width:390px;height:390px;border:1px solid rgba(29,86,71,.18);
+  border-radius:50%;box-shadow:0 0 0 26px rgba(29,86,71,.035),0 0 0 52px rgba(29,86,71,.025)
+}
+.hero-card img{position:relative;width:300px;max-width:80%;border-radius:32px;box-shadow:0 28px 70px rgba(40,36,26,.18);animation:float 7s ease-in-out infinite}
+.hero-note{position:absolute;bottom:6px;right:8px;background:var(--paper-2);border:1px solid var(--line);padding:9px 12px;font-size:11px;color:var(--muted)}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.rule{height:1px;background:var(--line)}
+.section{padding:64px 0}
+.section h2{font:500 clamp(25px,3.2vw,38px)/1.4 var(--kai);letter-spacing:.06em;margin:0 0 10px;color:var(--pine)}
+.section .intro{color:var(--muted);max-width:760px;font-size:13px;margin:0 0 30px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:rgba(255,250,240,.66);border:1px solid var(--line);padding:22px}
+.card h3{font:600 19px/1.5 var(--kai);margin:0 0 8px;color:var(--ink)}
+.card p{font-size:12px;color:var(--muted);margin:0}
+.card .num{color:var(--red);font-size:10px;letter-spacing:.16em;margin-bottom:13px}
+/* demo */
+.demo{
+  display:grid;grid-template-columns:205px minmax(0,1fr) 300px;
+  min-height:620px;background:var(--paper-2);border:1px solid var(--line);
+  box-shadow:0 30px 80px rgba(52,46,33,.09);overflow:hidden;border-radius:8px
+}
+.demo aside{border-right:1px solid var(--line);padding:18px 13px;background:rgba(247,242,231,.7)}
+.demo-side-brand{display:flex;align-items:center;gap:8px;margin-bottom:18px}
+.demo-side-brand b{font:600 18px/1 var(--kai);letter-spacing:.14em;color:var(--pine)}
+.side-label{font-size:9px;letter-spacing:.18em;color:var(--muted);padding:10px 8px 5px}
+.ws{border:1px solid var(--line);background:rgba(255,255,255,.35);padding:8px;margin-bottom:10px}
+.ws b{display:block;font-size:11px;font-weight:600}
+.ws span{font-size:9px;color:var(--muted)}
+.conv{padding:9px 8px;font-size:11px;color:#514d43;border-left:2px solid transparent}
+.conv.is-on{border-left-color:var(--red);background:rgba(29,86,71,.06);color:var(--pine)}
+.conv small{display:block;color:var(--muted);font-size:9px;margin-top:2px}
+.demo-main{min-width:0;display:flex;flex-direction:column}
+.demo-head{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.demo-head b{font:600 15px/1.4 var(--kai);color:var(--pine)}
+.demo-head span{font-size:10px;color:var(--muted)}
+.chat{padding:22px 24px;overflow:auto;max-height:610px}
+.user-row{display:flex;justify-content:flex-end;margin:0 0 20px}
+.user-bubble{max-width:86%;background:#20201d;color:#fffaf0;padding:10px 14px;border-radius:12px 12px 2px 12px;font-size:12px}
+.agent-row{display:flex;gap:10px;margin-bottom:18px}
+.agent-row img{width:30px;height:30px;border-radius:9px;object-fit:cover;flex:0 0 auto}
+.agent-name{font-size:10px;color:var(--muted);margin-bottom:3px}
+.answer{border-left:1px solid rgba(29,86,71,.18);padding-left:14px;min-width:0}
+.answer h4{font:600 16px/1.5 var(--kai);color:var(--pine);margin:0 0 5px}
+.answer p{font-size:12px;margin:0 0 10px;color:#37342c}
+.answer ul{margin:0 0 10px;padding-left:1.1em;font-size:12px;color:#37342c}
+.answer li{margin-bottom:3px}
+.echips{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 14px}
+.echip{border:1px solid rgba(180,68,47,.25);background:rgba(180,68,47,.05);color:var(--red);font-size:9px;padding:2px 6px;border-radius:2px;cursor:pointer}
+.echip:hover{background:var(--red);color:#fff}
+.demo-tabs{display:flex;gap:7px;padding:0 0 16px;flex-wrap:wrap}
+.demo-tabs button{border:1px solid var(--line);background:transparent;padding:5px 10px;font-size:10px;color:var(--muted);cursor:pointer}
+.demo-tabs button.is-on{border-color:var(--red);color:var(--red)}
+.drawer{border-left:1px solid var(--line);padding:18px 16px;background:rgba(247,242,231,.55);overflow:auto;max-height:620px}
+.drawer h3{font:600 15px/1.4 var(--kai);color:var(--pine);margin:0 0 5px}
+.drawer .note{font-size:10px;color:var(--muted);line-height:1.6;margin:0 0 14px}
+.evidence{border-top:1px solid var(--line);padding:9px 0}
+.evidence b{display:block;font-size:10px;color:var(--ink);font-weight:600}
+.evidence span{display:block;font-size:9px;color:var(--muted);line-height:1.55;margin-top:2px}
+.badge{display:inline-block;border:1px solid var(--line);color:var(--muted);font-size:8px;padding:0 4px;margin-left:4px}
+.chartline{border:1px dashed rgba(29,86,71,.23);padding:8px;font-size:10px;color:#514d43;margin-bottom:8px;line-height:1.6}
+.chartline b{color:var(--pine);font-weight:600}
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr 36px 1fr 36px 1fr;align-items:center;gap:0;margin-top:26px}
+.arch .box{border:1px solid var(--line);background:rgba(255,250,240,.6);padding:18px;min-height:128px}
+.arch .box b{display:block;font:600 16px/1.4 var(--kai);color:var(--pine);margin-bottom:6px}
+.arch .box span{font-size:11px;color:var(--muted)}
+.arch .arrow{text-align:center;color:var(--red);font-size:18px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+.list{display:grid;gap:10px}
+.item{border-top:1px solid var(--line);padding-top:10px}
+.item b{display:block;font-size:13px;margin-bottom:2px}
+.item span{font-size:11px;color:var(--muted);line-height:1.65}
+.quote{font:500 clamp(23px,3vw,34px)/1.65 var(--kai);color:var(--pine);border-left:2px solid var(--red);padding:8px 0 8px 22px;margin:40px 0}
+.boundary{background:rgba(29,86,71,.05);border:1px solid var(--line);padding:22px;font-size:12px;color:#4c493f}
+.boundary b{color:var(--pine)}
+footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.static-note{display:inline-flex;gap:6px;align-items:center;border:1px solid rgba(180,68,47,.22);color:var(--red);font-size:10px;padding:4px 8px;margin-top:14px}
+@media(max-width:1000px){
+  .hero{grid-template-columns:1fr;gap:20px;padding-top:52px}.hero-card{min-height:330px}.hero-card img{width:230px}
+  .demo{grid-template-columns:1fr}.demo aside{display:none}.drawer{border-left:0;border-top:1px solid var(--line);max-height:none}
+  .grid3{grid-template-columns:1fr}.arch{grid-template-columns:1fr}.arch .arrow{transform:rotate(90deg);padding:6px}
+  .split{grid-template-columns:1fr}.chat{max-height:none}
+}
+@media(prefers-reduced-motion:reduce){.hero-card img{animation:none}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="#top"><span class="seal">几</span><span><b>知几</b><small>命 · 运 · 事</small></span></a>
+  <nav class="nav"><a href="#demo">会诊演示</a><a href="#how">依据链</a><a href="#boundary">边界</a><a href="https://github.com/zhaoy6859-svg/zhiji">源码</a></nav>
+</header>
+
+<main id="top">
+  <section class="wrap hero">
+    <div>
+      <div class="kicker">知几 1.0 · 本地桌面会诊</div>
+      <h1>把一件眼前的事，<br>推演到能行动。</h1>
+      <p class="lead">紫微看长期结构，奇门看当下时空。每个判断都带盘面依据；信息不够就说不够，两盘不一致就把分歧留下。</p>
+      <p class="sub">知几不生产更全的命书。它只处理你眼前这一件事：一段关系的犹豫，或一场要来的考试。</p>
+      <div class="static-note">静态演示 · 完整桌面端在本机运行 · <a href="https://github.com/zhaoy6859-svg/zhiji">查看源码</a></div>
+    </div>
+    <div class="hero-card">
+      <img src="submission/qoder-site/assets/aji-front.png" alt="阿几，知几的守盘小白泽">
+      <div class="hero-note">阿几 · 守盘的小白泽</div>
+    </div>
+  </section>
+
+  <div class="wrap rule"></div>
+
+  <section class="wrap section">
+    <div class="grid3">
+      <article class="card"><div class="num">01 / 依据</div><h3>先有盘，再有话</h3><p>紫微与奇门由本机 iztro / 3meta 计算。模型只负责把盘面翻成人话，不许新增星曜、宫位、门、神。</p></article>
+      <article class="card"><div class="num">02 / 分歧</div><h3>不一致，不熬成汤</h3><p>长期结构与当下窗口各说各的。知几保留冲突，说明这次哪一层优先，而不是折成一句“综合来看”。</p></article>
+      <article class="card"><div class="num">03 / 停止</div><h3>收不住，就不改档案</h3><p>时辰不详就降分辨率；三问仍收不住，就不假装精确。信息不足是一句结论，不是失败。</p></article>
+    </div>
+  </section>
+
+  <section class="wrap section" id="demo">
+    <h2>一次会诊，长什么样</h2>
+    <p class="intro">下面是预置案例的静态演示。真实桌面端会在本机起盘，把结构化 facts 发给 n8n 会诊网关，再由模型返回带依据的回复。</p>
+    <div class="demo">
+      <aside>
+        <div class="demo-side-brand"><span class="seal" style="width:26px;height:26px;font-size:15px">几</span><b>知几</b></div>
+        <div class="side-label">工作区</div>
+        <div class="ws"><b>默认工作区</b><span>本地自动创建 · 1 席会话</span></div>
+        <div class="side-label">消息</div>
+        <div class="conv is-on">知几<small id="sidePreview">下月考试能推进，但别指望一次全稳</small></div>
+      </aside>
+      <div class="demo-main">
+        <div class="demo-head"><b>知几</b><span>命主：我 · 2003-07-20 · 傍晚（模糊）</span></div>
+        <div class="chat">
+          <div class="demo-tabs" id="tabs"></div>
+          <div class="user-row"><div class="user-bubble" id="question"></div></div>
+          <div class="agent-row">
+            <img src="submission/qoder-site/assets/aji-glance.png" alt="">
+            <div class="answer" id="answer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="drawer" id="drawer">
+        <h3>盘面依据</h3>
+        <p class="note">只列这一问用到的盘面，不是全盘。点左边回答里的 E 编号，会在这里对应闪烁。</p>
+        <div id="evidence"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="how">
+    <h2>一条判断，怎么落到盘面</h2>
+    <p class="intro">这套流程不是“把整张盘丢给模型”。先决定这一问用得上哪些 facts，再让模型在证据范围内说话。</p>
+    <div class="arch">
+      <div class="box"><b>本机起盘</b><span>iztro + 3meta<br>紫微长期结构 · 奇门当下时空</span></div>
+      <div class="arrow">→</div>
+      <div class="box"><b>事实预算</b><span>只取相关宫位、目标门、值符值使<br>生成 E1…En 证据目录</span></div>
+      <div class="arrow">→</div>
+      <div class="box"><b>n8n 会诊网关</b><span>结构化成稿 · 引用校验 · 模型调用<br>n8n 不在就明确失败，不回退</span></div>
+    </div>
+    <div class="split" style="margin-top:34px">
+      <div>
+        <blockquote class="quote">“不是给你一个吉凶，<br>是让你知道这一步凭什么走。”</blockquote>
+      </div>
+      <div class="list">
+        <div class="item"><b>事实与解释分开</b><span>盘面事实来自引擎；人话由模型组织。模型不能编盘，只能引用证据。</span></div>
+        <div class="item"><b>长期与当下分开</b><span>紫微回答“这个人、这段关系长期会走到哪”；奇门回答“现在这个节点该动还是等”。</span></div>
+        <div class="item"><b>结论与条件分开</b><span>不写“你一定行/不行”，写“如果 A，就 B；如果 C，就停”。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <h2>它不做什么</h2>
+    <div class="grid3">
+      <article class="card"><h3>不预测分数、排名、录取</h3><p>考试问题只看准备节奏、考场变量和哪一科更值得先保，不给通过率。</p></article>
+      <article class="card"><h3>不替代专业判断</h3><p>不做医疗、法律、投资、生死断言；关系问题也不替对方表态、不劝纠缠。</p></article>
+      <article class="card"><h3>不假装“已部署完整版”</h3><p>本页是静态案例展示。完整版是 macOS 桌面端，需本地 Electron + n8n，不在此页接真实模型。</p></article>
+    </div>
+  </section>
+
+  <section class="wrap section" id="boundary">
+    <div class="boundary">
+      <b>产品边界：</b>知几是传统文化与决策反思工具，不是经过验证的预测系统。它把传统术数里可结构化的部分做成可追溯的推演；最终判断仍由用户完成。<br><br>
+      <b>公开页边界：</b>本页不含真实 API key、n8n 凭证或用户数据。案例数据为预置展示，用于说明交互与证据链。
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>知几 · by 天水一壤</span>
+  <span><a href="https://github.com/zhaoy6859-svg/zhiji">github.com/zhaoy6859-svg/zhiji</a> · 静态演示，完整版在本机运行</span>
+</footer>
+
+<script>
+const cases = [
+  {
+    id:'exam',
+    label:'考试安排',
+    question:'下个月同时有六级、期末和 Python，我该先保哪科？',
+    preview:'先保期末，六级按周切，Python 用小样',
+    sections:[
+      {title:'先保期末，六级按周切，Python 用小样',text:'这三件事不是同一权重。期末有明确截止和课程范围，先保它；六级是长线，按周切；Python 更适合用一个小项目验证，不要和期末抢整块时间。',evidence:['E1','E3']},
+      {title:'为什么这么排',text:'当下的盘面显示“事情能打开”，但格局里有伏吟，推进容易拖沓、反复。它支持按部就班，不支持一次押上全部。紫微这边候选时辰的命宫主星对不上，个人状态这一层只能给低分辨率判断。',evidence:['E1','E2','E3']},
+      {title:'这周先做什么',items:['把三科按考试日期排成一张表，先标出不可移动的期末节点','六级按“每天 40 分钟 + 周末一套题”切，不占整块复习时间','Python 只做一个小项目，能跑通即可，不在考前扩范围'],evidence:['E3']},
+      {title:'什么会改变这个判断',text:'如果你已经拿到 Python 的项目硬性截止，或者期末范围突然扩大，排序要重来。那时不是“更努力”，而是重新分配时间。'}
+    ],
+    evidence:[
+      {id:'E1',label:'紫微 · 候选时辰共同命宫',fact:'候选时辰的命宫主星不一致，没有共同主星。',stability:'多时辰不一致'},
+      {id:'E2',label:'紫微 · 各候选时辰',fact:'酉时命宫在戌，主星天机、天梁；戌时命宫在酉，主星太阴。',stability:'随时辰改变'},
+      {id:'E3',label:'奇门 · 景门（坤2宫）',fact:'景门落坤2宫；格局见伏吟、伏干格。伏吟有停滞、原地打转之意。',stability:'已取'}
+    ]
+  },
+  {
+    id:'relationship',
+    label:'关系边界',
+    question:'这段关系里，我是该靠近，还是先停一停？',
+    preview:'可以靠近，但先把边界说清楚',
+    sections:[
+      {title:'可以靠近，但别用承诺换回应',text:'长期结构里，你容易在关系里投入很多，也容易把对方的迟疑解释成自己的问题。当下的窗口有回应，但它更适合“把话说清楚”，不适合“用更大的付出去换确定”。',evidence:['E1','E3']},
+      {title:'两盘不一致的地方',text:'长期层说这段关系会消耗你；当下层说现在有沟通窗口。这不是“能不能继续”，而是“可以试，但别把窗口当承诺”。',evidence:['E2','E3']},
+      {title:'你可以试的下一步',items:['把你在关系里最需要的一件事说具体，不测试对方','观察对方在接下来两周有没有实际调整，而不是听解释','如果对方持续回避，停止加码，保留自己的节奏'],evidence:['E3']},
+      {title:'什么会改变这个判断',text:'如果对方愿意把模糊的话落到具体行动，长期层的消耗会减弱；如果只有你在推进，答案会反过来。'}
+    ],
+    evidence:[
+      {id:'E1',label:'紫微 · 夫妻宫',fact:'主星与辅星显示关系里容易过度承担，需要先划边界。',stability:'已取'},
+      {id:'E2',label:'紫微 · 命宫',fact:'长期倾向：在意关系，也容易把责任往自己身上收。',stability:'已取'},
+      {id:'E3',label:'奇门 · 六合（兑7宫）',fact:'六合落兑7宫；当下有沟通窗口，但需要把条件说清楚。',stability:'已取'}
+    ]
+  }
+];
+const tabs = document.getElementById('tabs');
+const question = document.getElementById('question');
+const answer = document.getElementById('answer');
+const evidence = document.getElementById('evidence');
+const preview = document.getElementById('sidePreview');
+let current = cases[0];
+function renderEvidence(list){
+  evidence.replaceChildren(...list.map(item=>{
+    const div=document.createElement('div');div.className='evidence';div.id='ev-'+item.id;
+    const b=document.createElement('b');b.textContent=item.id+' · '+item.label;
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=item.stability;
+    const span=document.createElement('span');span.textContent=item.fact;
+    div.append(b,span);b.append(badge);return div;
+  }));
+}
+function focusEvidence(id){
+  const node=document.getElementById('ev-'+id);if(!node)return;
+  node.scrollIntoView({block:'nearest',behavior:'smooth'});
+  node.animate([{background:'rgba(180,68,47,.12)'},{background:'transparent'}],1200);
+}
+function render(item){
+  current=item;question.textContent=item.question;preview.textContent=item.preview;
+  answer.replaceChildren();
+  tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('is-on',b.dataset.id===item.id));
+  for(const sec of item.sections){
+    const h=document.createElement('h4');h.textContent=sec.title;answer.append(h);
+    if(sec.text){const p=document.createElement('p');p.textContent=sec.text;answer.append(p);}
+    if(sec.items){const ul=document.createElement('ul');sec.items.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li)});answer.append(ul);}
+    if(sec.evidence){const row=document.createElement('div');row.className='echips';sec.evidence.forEach(id=>{const b=document.createElement('button');b.className='echip';b.textContent='依据 '+id;b.onclick=()=>focusEvidence(id);row.append(b)});answer.append(row);}
+  }
+  renderEvidence(item.evidence);
+}
+cases.forEach((item,index)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=item.label;b.dataset.id=item.id;
+  b.onclick=()=>render(item);tabs.append(b);
+  if(index===0)b.classList.add('is-on');
+});
+render(cases[0]);
+</script>
+</body>
+</html>

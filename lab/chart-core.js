@@ -35,7 +35,7 @@ function dateTimeNow() {
 function bandById(id) { return FUZZY_BANDS.find((band) => band.id === id); }
 function inferDomain(text) {
   if (/感情|恋爱|结婚|对象|分手|复合|婚姻|伴侣|关系/.test(text)) return 'relationship';
-  if (/考试|期末|期中|六级|四级|考研|雅思|托福|学习|复习|成绩|上岸|证书|论文|答辩/.test(text)) return 'study';
+  if (/考试|期末|期中|六级|四级|考研|雅思|托福|cet|python|编程|研究生英语|英语|学习|复习|成绩|上岸|证书|论文|答辩/i.test(text)) return 'study';
   if (/钱|财|投资|买房|收入|工资|花销|理财/.test(text)) return 'wealth';
   if (/出国|搬家|换城市|出行|远行|迁移/.test(text)) return 'travel';
   if (/时机|什么时候|再等|拖/.test(text)) return 'timing';
