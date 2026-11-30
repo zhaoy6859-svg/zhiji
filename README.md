@@ -4,6 +4,8 @@
 
 by 天水一壤
 
+这是知几 1.0 的开源发布，采用 [MIT](LICENSE)。
+
 知几是一个本地优先的桌面会诊应用。紫微斗数看长期结构，奇门遁甲看当下这件事的时空。盘面在本机计算。每一条判断都要能回到盘面依据；信息不够就说不够，两套盘不一致就把分歧留下。
 
 它不生产一份更全的命书，也不承诺算得准。
@@ -75,8 +77,12 @@ Windows 打包：`pnpm dist:win`。更多说明见 [README_APP.md](README_APP.md
 
 知几是把术数里能结构化的部分做成可追溯的推演，不是经过验证的预测系统。不写通过率，不做医疗、法律、投资或生死断言。最终判断仍由你来做。
 
-## 许可与仓库里的其他页面
+## 仓库里有什么
 
-本仓库采用 [MIT](LICENSE)。排盘库 iztro 亦为 MIT，版权归原作者。
+- `app/`、`electron/`：1.0 桌面端。运行说明见 [README_APP.md](README_APP.md)。
+- `n8n/`：本机会诊网关，工作流是 `workflow-zhiji-speak.json`。
+- `lab/`：随发布附上的浏览器会诊页。
+- `docs/index.html`：公开演示。
+- 仓库根目录的 `index.html`：静态排盘页「星鉴」，说明见 [docs/xingjian.md](docs/xingjian.md)。
 
-静态排盘页「星鉴」仍在仓库里，说明见 [docs/xingjian.md](docs/xingjian.md)。
+排盘库 iztro 为 MIT，版权归原作者。密钥、会话和出生信息不在仓库里。

@@ -1,6 +1,6 @@
 # 星鉴 · 紫微斗数
 
-仓库里的静态排盘页。知几桌面端的介绍在仓库根目录的 [README](../README.md)。
+随知几 1.0 一并开源的静态排盘页。桌面端介绍在仓库根目录的 [README](../README.md)。
 
 by 天水一壤
 https://zhaoy6859-svg.github.io/ziwei-xingjian/#start

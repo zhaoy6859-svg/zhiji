@@ -1,13 +1,14 @@
 # 【LifeHack】知几｜把一件眼前的事，推演到能行动
 
-> 2026 Qoder 高校创造力大赛 · LifeHack 赛道（按实际报名赛道修改）
+知几 1.0 已作为成品开源：https://github.com/zhaoy6859-svg/zhiji
+
+> 2026 Qoder 高校创造力大赛 · LifeHack 赛道
 >
 > 团队：噜噜噜比奶龙（团队 ID：1408097）
-> 学校：首都经济贸易大学 ×2、西北大学 ×1（以队伍实际成员为准；截图里目前只显示 2 人，第三位需先入队）
-> Qoder 账号 UID：【待填】
+> 学校：首都经济贸易大学、西北大学（第三位为本人；团队页只显示已加入的账号）
+> Qoder Sites 公开体验：https://zhiji-showcase-rog6t8gqw36.qoder.website/
 > 代码仓库：https://github.com/zhaoy6859-svg/zhiji
-> 公开演示：https://zhaoy6859-svg.github.io/zhiji/
-> 联系方式：【待填】
+> 镜像：https://zhaoy6859-svg.github.io/zhiji/
 
 ![知几·会诊演示](qoder-site-preview.png)
 
@@ -181,13 +182,15 @@
 
 ### 5.1 需求收敛
 
-- 用 Qoder 把“知几”从一句产品想法拆成：启动页、问事台、命主档案、双盘、证据、工作区、讨论串；
+- 把“知几”拆成：启动页、问事台、命主档案、双盘、证据、工作区、讨论串；
+- 公开页只保留最能被看见的三件事：双盘是实时算的、每个判断有 E 编号、两盘不一致时保留分歧；
 - 明确不做：完整命书、八字、六爻、多人实时协作。
 
 ### 5.2 生成与重构
 
-- Qoder 协助生成 Electron 主进程、SQLite store、IPC、工作区文件读取、讨论串；
-- 人工负责：盘面事实口径、prompt、证据结构、边界与文案；
+- 桌面端主体在本地完成：Electron 主进程、SQLite store、IPC、工作区文件读取、讨论串；
+- 我负责盘面事实口径、prompt、证据结构、边界与文案；
+- 公开展示页把 Electron 的视觉与双盘重做成浏览器版：iztro / 3meta 直接跑，候选时辰、九宫、目标门、值符值使现场计算；
 - 关键重构：从“固定三段式”改成“按问题动态分段”；从“整包 facts”改成“事实预算”。
 
 ### 5.3 验收
@@ -195,12 +198,15 @@
 - 用固定盘例验收：确切 / 模糊 / 不详三种时辰；
 - 用“六级 / 期末 / Python”验证学业域和不同考试类型的回答差异；
 - 用 n8n 断线验证：失败要明确，不许偷偷回退；
-- 用工作区文件验证：只读、引用后才进入模型。
+- 用工作区文件验证：只读、引用后才进入模型；
+- 用公网页验收：紫微两张候选盘、奇门九宫、E 编号能对上，切换考试/关系案例盘面变化。
 
 ### 5.4 部署
 
-- 公开演示：https://zhaoy6859-svg.github.io/zhiji/
-- 这一页是静态案例。完整桌面端需要本机 Electron 和 n8n，演示页不接真实模型。
+- Qoder Sites：https://zhiji-showcase-rog6t8gqw36.qoder.website/
+- GitHub Pages 镜像：https://zhaoy6859-svg.github.io/zhiji/
+- 源码：https://github.com/zhaoy6859-svg/zhiji
+- 公网页的双盘是浏览器实时计算；回答与建议为预置案例；完整桌面端需要本机 Electron 和 n8n，不在此页接真实模型。
 
 ## 六、使用方式
 
@@ -250,4 +256,4 @@
 
 知几是一个本地优先的桌面会诊应用：紫微看长期结构，奇门看当下时空，盘面由本机 iztro / 3meta 计算，生成经 n8n 调用 GLM-4-Plus。它不生产更全的命书，只处理一件眼前的事：每个判断带 `[E编号]`，点开能看到盘面依据；时辰不确定就降分辨率，收不住就不改档案；两盘不一致时保留分歧，不熬成一段圆滑话。另有工作区、讨论串和新项目，让追问与资料有地方落。
 
-公开演示：https://zhaoy6859-svg.github.io/zhiji/
+公开体验（Qoder Sites）：https://zhiji-showcase-rog6t8gqw36.qoder.website/

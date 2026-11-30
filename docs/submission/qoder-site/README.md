@@ -1,6 +1,6 @@
-# 知几 · Qoder Sites 展示页
+# 知几 1.0 静态演示
 
-这是知几的静态会诊演示。公开地址是 https://zhaoy6859-svg.github.io/zhiji/ 。同一份页面也放在仓库的 `docs/index.html`，供 GitHub Pages 使用。
+这是成品的公开演示，地址是 https://zhaoy6859-svg.github.io/zhiji/ 。GitHub Pages 使用的是仓库里的 `docs/index.html`。本目录是同一份页面，资源在 `assets/`。
 
 - 入口：`index.html`
 - 资源：`assets/`
@@ -23,7 +23,7 @@
 
 ## 仓库
 
-把这个目录（以及项目源码）放进 GitHub / Gitee 的 public 仓库即可。不要把以下内容放进仓库：
+源码已经在 https://github.com/zhaoy6859-svg/zhiji 。不要把以下内容放进仓库：
 
 - `~/Library/Application Support/知几/` 下的数据库和备份
 - 任何 API key / n8n 凭证
@@ -31,4 +31,4 @@
 
 ## 说明
 
-本页是作品展示，不是完整在线会诊。完整版需要 macOS Electron、本机 iztro/3meta 与本地 n8n；公开页不接真实模型。
+本页是静态演示，不接模型。完整桌面端在本机运行，需要 Electron 和本机 n8n。

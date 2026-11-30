@@ -1,6 +1,6 @@
-# 知几桌面端
+# 知几 1.0 桌面端
 
-当前入口是 `app/chat.html`。
+这是成品的桌面端。入口是 `app/chat.html`。
 
 - 紫微、奇门由本机 `lab/chart-core.js`（iztro + 3meta）起盘。
 - 生成必须经过本机 n8n 的 `/webhook/zhiji-speak`。n8n 不在就明确失败，不会改走本地模型。
