@@ -111,21 +111,23 @@ checks.push(['denying a numeric rate is not a fake percent', !require('../app/tu
 const dbPath = path.join(os.tmpdir(), 'zhiji-turn-check-' + process.pid + '.sqlite');
 const store = createStore(dbPath);
 store.setIdentity({ nickname: '试', avatar: 'seal:bamboo' });
-const user = store.appendMessage({ conversationId: 'conv-hall', speaker: 'user', content: exam });
+const room = store.createConversation({ kind: 'group', title: '自检', memberIds: ['zhiji', 'ziwei'] });
+const roomId = room.conversation.id;
+const user = store.appendMessage({ conversationId: roomId, speaker: 'user', content: exam });
 const reply = store.appendMessage({
-  conversationId: 'conv-hall',
+  conversationId: roomId,
   speaker: 'zhiji',
   content: '第一次回答。',
   replyTo: user.message.id,
   evidence: [{ id: 'E1', system: 'qimen', label: '景门', fact: '景门', stability: 'exact' }]
 });
 const again = store.appendMessage({
-  conversationId: 'conv-hall',
+  conversationId: roomId,
   speaker: 'zhiji',
   content: '重试不该再落一条。',
   replyTo: user.message.id
 });
-const listed = store.listMessages('conv-hall').filter((item) => item.speaker === 'zhiji');
+const listed = store.listMessages(roomId).filter((item) => item.speaker === 'zhiji');
 checks.push(['retry keeps one reply', again.duplicate === true && again.message.id === reply.message.id && listed.length === 1 && listed[0].replyTo === user.message.id]);
 const kept = store.appendMessage({
   conversationId: 'conv-zhiji',

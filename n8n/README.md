@@ -2,7 +2,7 @@
 
 排盘在 Electron 本机完成，用的是 iztro 和 3meta。n8n 只负责把已经算好的依据写成回复。模型密钥放在 n8n 的凭证里，不进仓库，也不进桌面端。
 
-桌面端使用 `workflow-zhiji-speak.json`，地址是 `http://127.0.0.1:5678/webhook/zhiji-speak`。n8n 没有应答时，桌面端直接报错。
+这是可选网关，不是打开桌面端的前提。桌面端在 `http://127.0.0.1:5678/webhook/zhiji-speak` 有应答时使用 `workflow-zhiji-speak.json`。端口没有服务时，不会假装已经会诊：有盘面就只列出本机事实，没有盘面就说明没有连上模型。要强制只走这条网关、断了就报错，启动时加上 `ZHIJI_SPEAK=n8n`。
 
 `lab/` 使用 `workflow-zhiji.json`，地址是 `http://127.0.0.1:5678/webhook/zhiji-consult`。
 

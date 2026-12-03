@@ -162,7 +162,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);f
 
   <section class="wrap section" id="demo">
     <h2>一次会诊，长什么样</h2>
-    <p class="intro">下面是预置案例的静态演示。真实桌面端会在本机起盘，把结构化 facts 发给 n8n 会诊网关，再由模型返回带依据的回复。</p>
+    <p class="intro">下面是两个预置案例。这一页不运行模型，也不接收出生信息。桌面端在本机用 iztro / 3meta 起盘；连上模型之后才把这些事实写成判断。没有模型时，桌面端只列出盘面事实。</p>
     <div class="demo">
       <aside>
         <div class="demo-side-brand"><span class="seal" style="width:26px;height:26px;font-size:15px">几</span><b>知几</b></div>
@@ -198,7 +198,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);f
       <div class="arrow">→</div>
       <div class="box"><b>事实预算</b><span>只取相关宫位、目标门、值符值使<br>生成 E1…En 证据目录</span></div>
       <div class="arrow">→</div>
-      <div class="box"><b>n8n 会诊网关</b><span>结构化成稿 · 引用校验 · 模型调用<br>n8n 不在就明确失败，不回退</span></div>
+      <div class="box"><b>语言层</b><span>本机模型、你自己的 API，或可选的 n8n<br>都没有时只列出事实，不编判断</span></div>
     </div>
     <div class="split" style="margin-top:34px">
       <div>
@@ -217,7 +217,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--muted);f
     <div class="grid3">
       <article class="card"><h3>不预测分数、排名、录取</h3><p>考试问题只看准备节奏、考场变量和哪一科更值得先保，不给通过率。</p></article>
       <article class="card"><h3>不替代专业判断</h3><p>不做医疗、法律、投资、生死断言；关系问题也不替对方表态、不劝纠缠。</p></article>
-      <article class="card"><h3>不假装“已部署完整版”</h3><p>本页是静态案例展示。完整版是 macOS 桌面端，需本地 Electron + n8n，不在此页接真实模型。</p></article>
+      <article class="card"><h3>这一页不是桌面端</h3><p>预置案例，没有模型，没有个人数据。桌面端用 Electron 在本机起盘。GitHub Release v1.0.0 没有附安装包，从源码运行。</p></article>
     </div>
   </section>
 

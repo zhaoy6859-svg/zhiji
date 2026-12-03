@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "知几 · 把一件眼前的事，推演到能行动",
+  "engines": {
+    "node": ">=22"
+  },
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
