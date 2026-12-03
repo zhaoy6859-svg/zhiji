@@ -489,6 +489,7 @@ function appendInline(host, text, evidence) {
 }
 function stabilityLabel(stability) {
   if (stability === 'common') return '多时辰一致';
+  if (stability === 'split') return '没有共同点';
   if (stability === 'varies') return '随时辰改变';
   if (stability === 'withheld') return '未排';
   return '已取';
@@ -945,7 +946,7 @@ function systemPrompt(timeMode) {
     '8. ' + readingGuide(timeMode),
     '9. 在关键判断句后用 [E1] 形式标注依据；只能引用 evidence 中出现的 ID，每条判断最多两个，不要每句都标。',
     '10. 全文最后加 “## 先确认一件事”，只问一个会改变现实选择的问题，并给 2-3 个可选答案；这一段不要替用户下判断。',
-    '11. evidence 的 stability 是 common 时说明“多时辰一致”；是 varies 时说明“会随时辰改变”；是 withheld 时说明“这层不能看”。'
+    '11. evidence 的 stability 是 common 时说明“多时辰一致”；是 split 时说明“没有共同点”；是 varies 时说明“会随时辰改变”；是 withheld 时说明“这层不能看”。'
   ];
   return lines.join('\n');
 }

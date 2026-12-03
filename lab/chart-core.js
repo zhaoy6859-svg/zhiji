@@ -305,7 +305,7 @@ function buildEvidence(pack) {
     const common = (ziwei.commonMingStars || []).join('、');
     add('ziwei', '紫微 · 候选时辰共同命宫',
       common ? '这些候选时辰的命宫都有：' + common + '。' : '候选时辰的命宫主星不一致，没有共同主星。',
-      'common');
+      common ? 'common' : 'split');
     const variants = (ziwei.variants || []).map((item) => {
       const majors = (item.mingMajor || []).map((star) => star.name).join('、') || '无主星';
       return item.timeName + ' 命宫在' + item.mingBranch + '，主星 ' + majors;

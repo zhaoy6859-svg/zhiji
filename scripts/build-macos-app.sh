@@ -22,7 +22,7 @@ mkdir -p "$INSTALL_DIR"
 ditto "$ELECTRON_APP" "$TARGET"
 
 mkdir -p "$TARGET/Contents/Resources/app/electron" "$TARGET/Contents/Resources/app/linger"
-cp "$ROOT"/electron/main.js "$ROOT"/electron/preload.js "$ROOT"/electron/store.cjs "$ROOT"/electron/local-model.cjs "$ROOT"/electron/prompts.cjs "$ROOT"/electron/chart-cases.cjs "$TARGET/Contents/Resources/app/electron/"
+cp "$ROOT"/electron/*.js "$ROOT"/electron/*.cjs "$TARGET/Contents/Resources/app/electron/"
 cp "$ROOT/linger/roles.cjs" "$ROOT/linger/chart.cjs" "$TARGET/Contents/Resources/app/linger/"
 cp -R "$ROOT/app" "$ROOT/lab" "$ROOT/assets" "$ROOT/art" "$TARGET/Contents/Resources/app/"
 for f in index.html styles.css reading.css fonts.css iztro.js star-library.js reading-library.js reading.js app.js; do
@@ -32,9 +32,9 @@ done
 cat > "$TARGET/Contents/Resources/app/package.json" <<'JSON'
 {
   "name": "zhiji-desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "知几 · 命·运·事三盘会诊",
+  "description": "知几 · 把一件眼前的事，推演到能行动",
   "main": "electron/main.js"
 }
 JSON
@@ -49,7 +49,7 @@ data.update({
     'CFBundleDisplayName': '知几',
     'CFBundleName': '知几',
     'CFBundleIdentifier': 'studio.tianshuiyirang.zhiji',
-    'CFBundleShortVersionString': '0.1.0',
+    'CFBundleShortVersionString': '1.0.0',
     'CFBundleVersion': '1',
     'CFBundleIconFile': 'zhiji.icns',
     'LSApplicationCategoryType': 'public.app-category.lifestyle',

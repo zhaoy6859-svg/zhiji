@@ -18,7 +18,7 @@ const BANDS = [
   ['dusk', '傍晚 · 约 17:00–20:59'],
   ['night', '深夜 · 约 21:00–02:59']
 ];
-const STABILITY = { exact: '已定', common: '多时辰一致', varies: '会随时辰变', withheld: '这层未排' };
+const STABILITY = { exact: '已定', common: '多时辰一致', split: '没有共同点', varies: '会随时辰变', withheld: '这层未排' };
 const POEMS = {
   zhiji: ['一灯照两卷，细处见端倪', '风过灯花动，微光入砚池', '半窗留月影，一纸候君言'],
   ziwei: ['十二宫中寻旧曜，一轮岁次看星移', '星垣铺素纸，银汉落毫端', '灯前循斗柄，夜静辨星躔'],
@@ -1093,7 +1093,8 @@ function paintDetail(drawer) {
 }
 function deliveryFact(message) {
   const delivery = message.delivery || {};
-  const where = delivery.channel === 'api' ? '云端 API' : '本机';
+  if (delivery.channel === 'facts') return '本机盘面 · 未调用模型';
+  const where = delivery.channel === 'api' ? '云端 API' : delivery.channel === 'n8n' ? 'n8n' : delivery.channel === 'local' ? '本机模型' : '本机';
   const finish = { stop: '正常完成', length: '达到长度上限', interrupted: '回复中断', stopped: '已停止' }[delivery.finish] || delivery.finish || '';
   const usage = delivery.usage && (delivery.usage.completion_tokens || delivery.usage.total_tokens);
   const bits = [where, delivery.model || '未回报模型', finish];
@@ -1809,7 +1810,15 @@ function resizeDraft() {
   draft.style.height = Math.min(draft.scrollHeight, 140) + 'px';
 }
 function modelButtonLabel() {
-  return 'n8n · GLM-4-Plus · 会诊网关';
+  const settings = state.modelSettings || {};
+  const model = state.model || {};
+  const provider = settings.provider || model.provider;
+  if (provider === 'api') {
+    return '云端 · ' + (settings.apiModel || model.model || 'API') + (model.ready ? '' : ' · 未填密钥');
+  }
+  if (model.provider === 'n8n' && model.ready) return 'n8n · GLM-4-Plus · 会诊网关';
+  if (model.provider === 'local' && model.ready) return '本机 · ' + (model.model || '本地模型');
+  return '未连接模型 · 先给盘面事实';
 }
 function paintPeek() {
   const peek = $('composer-peek');
@@ -2161,6 +2170,7 @@ function bind() {
       $('welcome').hidden = true;
       $('shell').hidden = false;
       await showActive();
+      state.modelSettings = await window.zhiji.modelSettings();
       state.model = await window.zhiji.modelStatus();
       paintModelButton();
       $('draft').focus();
@@ -2387,6 +2397,7 @@ function bind() {
         apiModel: $('api-model').value,
         apiKey: $('api-key').value
       });
+      state.model = await window.zhiji.modelStatus();
       $('api-dialog').close();
       paintModelButton();
       paintHead();
@@ -2406,6 +2417,7 @@ function bind() {
   });
   $('api-local').addEventListener('click', async () => {
     state.modelSettings = await window.zhiji.setModelSettings({ provider: 'local' });
+    state.model = await window.zhiji.modelStatus();
     $('api-dialog').close();
     paintModelButton();
     paintHead();
@@ -2606,6 +2618,10 @@ async function init() {
     }
     $('shell').hidden = false;
     await showActive();
+    try {
+      state.modelSettings = await window.zhiji.modelSettings();
+      state.model = await window.zhiji.modelStatus();
+    } catch { /* 状态读不到时，按钮停在「未连接模型」 */ }
     paintModelButton();
     setInterval(() => {
       if (reduceMotion() || !state.typing || state.ajiPose !== 'cast') return;

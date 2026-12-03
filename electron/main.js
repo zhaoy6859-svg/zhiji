@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createStore } = require('./store.cjs');
 const { speak, modelStatus, startLocalModel, listLocalModels, previewSend, testApi, MODEL } = require('./local-model.cjs');
+const { chooseSpeakChannel, factsOnlyReply } = require('./speak-route.cjs');
 const { RULE_VERSION, SCHOOL, evaluateStructure, gradeReply, examFixture } = require('./chart-cases.cjs');
 const { resolveTurn } = require('../app/turn.js');
 
@@ -316,6 +317,71 @@ async function consult(payload) {
   return { content: result.content, sections: null, model: result.model, evidence: result.evidence };
 }
 
+async function n8nReachable() {
+  try {
+    const response = await fetch(N8N_SPEAK_URL, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(700)
+    });
+    return response.status > 0 && response.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+function speakEnv() {
+  return process.env.ZHIJI_SPEAK === 'n8n' || process.env.ZHIJI_SPEAK === 'local'
+    ? process.env.ZHIJI_SPEAK
+    : 'auto';
+}
+
+async function speakForDesktop(input, signal, sender) {
+  const route = routeForSpeak();
+  const evidence = Array.isArray(input.evidence) ? input.evidence.filter((item) => item && item.id && item.fact) : [];
+  const task = String(input.task || (input.mode === 'chat' ? 'chat' : input.mode === 'ask' ? 'ask' : 'read'));
+  const env = speakEnv();
+  const apiReady = route.provider === 'api' && Boolean(route.apiKey) && Boolean(route.apiModel);
+  let n8nUp = false;
+  let localReady = false;
+  if (route.provider !== 'api' && env !== 'local') n8nUp = await n8nReachable();
+  if (route.provider !== 'api' && !n8nUp) {
+    localReady = Boolean((await modelStatus(route.model)).ready);
+  }
+  const choice = chooseSpeakChannel({
+    speakEnv: env,
+    provider: route.provider,
+    apiReady,
+    n8nUp,
+    localReady,
+    hasEvidence: evidence.length > 0,
+    task
+  });
+  if (choice.channel === 'n8n') return speakViaN8n(input, signal);
+  if (choice.channel === 'api' || choice.channel === 'local') {
+    return speak({
+      ...input,
+      route,
+      signal,
+      onDelta: sender
+        ? (piece) => { try { sender.send('zhiji:speak-delta', piece); } catch { /* window closed */ } }
+        : undefined
+    });
+  }
+  if (choice.channel === 'facts') {
+    return {
+      ok: true,
+      content: factsOnlyReply({ ...input, evidence, task }),
+      model: '',
+      evidence,
+      finish: 'stop',
+      channel: 'facts',
+      usage: null
+    };
+  }
+  return { ok: false, code: choice.code || 'nomodel', content: '', message: choice.message || '本机没有连上会诊模型。' };
+}
+
 async function speakViaN8n(input, signal) {
   const controller = new AbortController();
   const forwardAbort = () => controller.abort('stopped');
@@ -438,15 +504,27 @@ app.whenReady().then(() => {
   ipcMain.handle('zhiji:save-snapshot', (_event, input) => store.saveSnapshot(input || {}));
   ipcMain.handle('zhiji:get-snapshot', (_event, id) => store.getSnapshot(id));
   ipcMain.handle('zhiji:clear-snapshot', (_event, id) => store.clearSnapshot(id));
-  ipcMain.handle('zhiji:speak', (_event, input) => {
+  ipcMain.handle('zhiji:speak', (event, input) => {
     if (speakAbort) speakAbort.abort('user');
     const controller = new AbortController();
     speakAbort = controller;
-    return speakViaN8n(input || {}, controller.signal).finally(() => {
+    return speakForDesktop(input || {}, controller.signal, event.sender).finally(() => {
       if (speakAbort === controller) speakAbort = null;
     });
   });
-  ipcMain.handle('zhiji:model-status', () => ({ ok: true, ready: true, model: 'glm-4-plus', provider: 'n8n', loadedIds: [] }));
+  ipcMain.handle('zhiji:model-status', async () => {
+    const route = routeForSpeak();
+    const env = speakEnv();
+    if (route.provider === 'api') {
+      const ready = Boolean(route.apiKey && route.apiModel);
+      return { ok: ready, ready, model: route.apiModel || '', provider: 'api', loadedIds: [] };
+    }
+    if (env !== 'local' && await n8nReachable()) {
+      return { ok: true, ready: true, model: 'glm-4-plus', provider: 'n8n', loadedIds: [] };
+    }
+    const local = await modelStatus(route.model);
+    return { ...local, provider: 'local' };
+  });
   ipcMain.handle('zhiji:start-model', (_event, modelId) => startLocalModel(modelId || routeForSpeak().model));
   ipcMain.handle('zhiji:model-settings', () => modelSettingsPublic());
   ipcMain.handle('zhiji:set-model-settings', (_event, input) => writeModelSettings(input || {}));

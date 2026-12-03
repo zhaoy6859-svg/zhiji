@@ -124,14 +124,14 @@
             <div class="composer-bar">
               <button class="icon-btn" id="composer-attach" type="button" aria-label="添加附件">+</button>
               <input id="attach-input" type="file" multiple hidden>
-              <button class="model-switch" id="model-switch" type="button">本机 · 本地模型 · 快速</button>
+              <button class="model-switch" id="model-switch" type="button">未连接模型 · 先给盘面事实</button>
               <div class="model-pop" id="model-pop" hidden>
-                <p class="model-note">生成固定经 n8n · GLM-4-Plus。模型、prompt 和重试都在 n8n 工作流里改，桌面端不再直连模型。</p>
+                <p class="model-note">已保存的自带 API 只走那一个接口。否则本机 n8n 在应答就用它；没有的话用已加载的本地模型。都没有时，这一问只列出盘面事实，不另写判断。</p>
                 <div class="effort" id="effort" hidden>
                   <button type="button" data-effort="fast">快速</button>
                   <button type="button" data-effort="careful">细读</button>
                 </div>
-                <div id="model-list" hidden></div>
+                <div id="model-list"></div>
                 <button type="button" id="more-profile">命主档案</button>
                 <button type="button" id="invite">请两位参看</button>
                 <button type="button" id="more-recast">重新起局</button>
@@ -220,7 +220,7 @@
         <label><input type="radio" name="preference" value="conclusion-first" checked><span>先说结论</span></label>
         <label><input type="radio" name="preference" value="show-evidence"><span>让我看依据</span></label>
       </fieldset>
-      <p class="sheet-note">模型在输入框里换。本地没连上时，不会自动改用云端。</p>
+      <p class="sheet-note">模型在输入框里换。保存过自带 API 之后，只走那个接口，不会改去别的地址。</p>
       <p class="form-error" id="settings-error" role="alert" hidden></p>
       <button class="enter slim" type="submit">保存</button>
     </form>
